@@ -193,7 +193,7 @@ doc, never left as a bare `TODO:`, never dropped. The `file-issue` skill carries
 ## Review workflow
 
 - The adversarial-review skill lives in `.claude/skills/` (author here, headless kimi as reviewer; prompts in `prompts/` are fixed — never edit them mid-review).
-- Approved plans go to `review/plan.md` and are reviewed via `scripts/request-review.sh plan review/plan.md --reviewer=kimi` **before** implementation.
+- Approved plans go to `review/<subject>/plan.md` — `review/` is shared by every session at once, so claim your own `review/<subject>` with a plain `mkdir review/<subject>` (no `-p`: an existing directory belongs to another session and is never touched) — and are reviewed via `scripts/request-review.sh plan review/<subject>/plan.md --reviewer=kimi` **before** implementation.
 - Commits over 100 changed lines are gated by `scripts/commit-review-hook.sh` (PreToolUse hook in `.claude/settings.json`). The `ADV_REVIEWED=1` prefix is used only after a code-mode review adjudicated with the user, or when the user explicitly skipped review.
-- `review/` holds gitignored transients (`plan.md`, `review-N.md`, `rebuttal-N.md`, `draft.diff`); fold anything durable into real docs, then clear it when the subject settles.
+- `review/<subject>/` holds gitignored transients (`plan.md`, `review-N.md`, `rebuttal-N.md`, `draft.diff`); fold anything durable into real docs, then clear it when the subject settles.
 - NOTE: `scripts/request-review.sh` and `scripts/commit-review-hook.sh` are copies — the canonical ones live in the working-set root, not in `insiculous_2d`. Never edit a copy: fix the root's and re-copy, and `scripts/check-skill-parity.sh` there reports any repo that drifted.
