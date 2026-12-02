@@ -166,7 +166,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
 - Website release bundles use game `/games/chicken-coop/v8/` and editor
   `/playground/frogger/v7/`. The matching site content and bundles
   are prepared in `insiculous_web`; its dev/main merges deploy staging/production.
-  Keep only the current version on the site; older releases live in Git history. The four-place checklists in
+  Keep the current and previous versions on the site for deploy overlap and rollback; older releases live in Git history. The four-place checklists in
   `src/web_entry.rs` must agree for every later release.
 
 ## Work tracking
