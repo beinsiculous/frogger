@@ -79,9 +79,9 @@ The neon frog build is gone; this is the Chicken Coop build.
 - **Art rules:** style SSOT is `deion_assets/DEION_STYLE.md` (the
   `deion_assets -> ../../deion_assets` symlink, read-only). 16 px base cell,
   nearest filtering, one art pixel per window pixel (`RENDER_UNIT = 80`).
-  Runtime assets arrive only via the sync into `assets/sprites/`; AI art is
-  quarantined in `deion_assets/ai/`; it may ship in FREE web builds, never in
-  paid/marketplace builds (DEION_STYLE.md §6, tiered Aug 19 2026).
+  Runtime assets arrive only via the sync into `assets/sprites/`. For AI art
+  quarantined in `deion_assets/ai/`, see §6 of `deion_assets/DEION_STYLE.md` for
+  the policy on free and paid releases.
 - **The in-code RGBA tileset is gone.** The board is four `Tilemap` entities,
   one per real tile sheet, with the soup and the belts animating off the clip
   their sidecar declares.

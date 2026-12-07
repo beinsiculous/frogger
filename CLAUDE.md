@@ -108,12 +108,13 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
   Architecture section above carries both. The turtle and bun *timings* did not change — they gained
   drawn lead-ins.
 - **Style SSOT:** `deion_assets/DEION_STYLE.md` via the `deion_assets -> ../../deion_assets`
-  symlink. AI art is quarantined (`ai_` prefix, `deion_assets/ai/` only) — tiered ship rule
-  (DEION_STYLE.md §6, Aug 19 2026): may ship in FREE web builds, never in paid/marketplace builds.
-  **Chicken Coop is free-tier only until Jesse's cleanup pass** (D3): the synced copies keep their
-  `ai_` prefix, so `deion_assets/scripts/check_no_ai_assets.sh assets` fails on a paid build, as it
-  must. The exit is a hand-cleaned master under `deion_assets/topdown/…`, re-exported without the
-  prefix, with the `sync.list` line moved to it.
+  symlink. AI art is quarantined (`ai_` prefix, `deion_assets/ai/` only). See §6 of
+  `deion_assets/DEION_STYLE.md` for the policy on free and paid releases.
+  **Chicken Coop is limited to free releases until Jesse's cleanup pass** (D3).
+  The synced copies keep their `ai_` prefix.
+  `deion_assets/scripts/check_no_ai_assets.sh assets` fails on a paid release that contains them.
+  The exit is a hand-cleaned master under `deion_assets/topdown/…`, re-exported without
+  the prefix, with the `sync.list` line moved to it.
 
 ## Music (Crosswalk Carnival, 2026-11)
 
