@@ -86,7 +86,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 
   | subject | cell | drawn | extent / anchor |
   |---|---|---|---|
-  | round chicken (P1) | 48×48 | 40×39 | 29 px head-on, 38 beak to tail |
+  | round chicken (P1) | 48×48 | 40×39, its mohawk two rows over | 29 px head-on, 38 beak to tail |
   | tall chicken (P2) | 48×48 | 40×45 | 23 px head-on, 38 beak to tail |
   | sushi / donut cart | 64×48 | 55×35 / 55×37 | half-length 27.5 |
   | hot dog cart | 96×48 | 87×35 | half-length 43.5 |

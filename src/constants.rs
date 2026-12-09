@@ -44,8 +44,10 @@ pub(crate) const ROUND_SPEED_MULT_MAX: f32 = 2.0;
 // one past the last opaque pixel.
 
 const CHICKEN_CELL: Vec2 = Vec2::new(48.0, 48.0);
-/// The round chicken (P1): 40 x 39 px of art in its cell — 29 wide head-on,
-/// 38 beak to tail.
+/// The round chicken (P1): 40 x 39 px of body in its cell — 29 wide head-on,
+/// 38 beak to tail. The box is the bird's, not the mohawk's: the spikes stand
+/// two rows above it at the top of a north or sideways jump, and a box grown
+/// to hold them would draw the whole bird a pixel lower on its tile.
 const CHICKEN_ROUND_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 3.0), Vec2::new(44.0, 42.0));
 /// The tall chicken (P2): 40 x 45 px — 23 wide head-on, 38 beak to tail.
 const CHICKEN_TALL_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 1.0), Vec2::new(44.0, 46.0));
