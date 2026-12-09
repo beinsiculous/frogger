@@ -10,7 +10,7 @@
 # check_no_ai_assets.sh gate must still find them until Jesse's cleanup pass
 # turns them into hand-cleaned masters under deion_assets/topdown/.
 #
-# deion_assets de1390b67865d60137c2d43c9ecc09f417f84371
+# deion_assets 08ae1b7e7f3fbfe26efcff64b175fb97e9d0fdcf
 ai/topdown/chicken_round/ai_chicken_round.png
 ai/topdown/chicken_tall/ai_chicken_tall.png
 ai/topdown/props/sushi_cart/ai_sushi_cart_64x48.png
