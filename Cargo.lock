@@ -799,6 +799,7 @@ dependencies = [
  "console_error_panic_hook",
  "console_log",
  "ecs",
+ "flate2",
  "gilrs",
  "glam",
  "image",
