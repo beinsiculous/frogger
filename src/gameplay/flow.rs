@@ -80,6 +80,10 @@ impl FroggerGame {
         self.apply_theme(ctx.world);
         self.state = GameState::Playing;
         self.music.game.restart(ctx);
+        ctx.emit_room_cue(&RoomCue::identity(PlayerId::P1, "Player 1 — Chicken 1", "#3DFA7E"));
+        if self.mode == GameMode::TwoPlayerCoop {
+            ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 2", "#F5C451"));
+        }
     }
 
     /// A chicken dies: its feather poof, the soup's splash under it when the
@@ -107,6 +111,7 @@ impl FroggerGame {
         // Every cause is one squawk on the game's source: the chicken is only hidden, and
         // its own source would carry the note into its next hop.
         self.music.play(ctx, Moment::Death);
+        ctx.emit_room_cue(&RoomCue::haptic(PlayerId(index as u8), "eliminate"));
         self.deaths_this_round += 1;
 
         let chicken = &mut self.chickens[index];
@@ -167,6 +172,7 @@ impl FroggerGame {
         } else {
             self.music.play(ctx, Moment::Home);
         }
+        ctx.emit_room_cue(&RoomCue::haptic(PlayerId(index as u8), "score"));
     }
 
     /// The fifth arrival pays the round's rewards and opens the beat.
