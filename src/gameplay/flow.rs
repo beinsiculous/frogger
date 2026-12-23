@@ -18,7 +18,7 @@ impl FroggerGame {
     /// State changes on the game-over overlay: Action1 restarts, Menu bails
     /// to the title. During play, Menu is the pause gate's business.
     pub(crate) fn handle_state_input(&mut self, ctx: &mut GameContext) {
-        let primary = ctx.players.just_activated_any(GameAction::Action1, ctx.input);
+        let primary = ctx.players.for_match(self.mode == GameMode::SinglePlayer).just_activated_any(GameAction::Action1, ctx.input);
         let menu = ctx.players.just_activated_any(GameAction::Menu, ctx.input);
         if self.state == GameState::GameOver {
             if primary {
@@ -80,6 +80,10 @@ impl FroggerGame {
         self.apply_theme(ctx.world);
         self.state = GameState::Playing;
         self.music.game.restart(ctx);
+        ctx.emit_room_cue(&RoomCue::identity(PlayerId::P1, "Player 1 — Chicken 1", "#3DFA7E"));
+        if self.mode == GameMode::TwoPlayerCoop {
+            ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 2", "#F5C451"));
+        }
     }
 
     /// A chicken dies: its feather poof, the soup's splash under it when the
@@ -107,6 +111,7 @@ impl FroggerGame {
         // Every cause is one squawk on the game's source: the chicken is only hidden, and
         // its own source would carry the note into its next hop.
         self.music.play(ctx, Moment::Death);
+        ctx.emit_room_cue(&RoomCue::haptic(PlayerId(index as u8), "eliminate"));
         self.deaths_this_round += 1;
 
         let chicken = &mut self.chickens[index];
@@ -167,6 +172,7 @@ impl FroggerGame {
         } else {
             self.music.play(ctx, Moment::Home);
         }
+        ctx.emit_room_cue(&RoomCue::haptic(PlayerId(index as u8), "score"));
     }
 
     /// The fifth arrival pays the round's rewards and opens the beat.

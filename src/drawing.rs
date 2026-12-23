@@ -14,6 +14,14 @@ use crate::menu::{
 };
 use crate::types::*;
 
+/// The localized line under `key` with both players' `Action1` keys, as now bound, in it.
+fn action_prompt(ctx: &GameContext, players: &InputSettings, key: &str) -> String {
+    ctx.strings
+        .tr(key)
+        .replace("{p1}", &players.prompt_label(PlayerId::P1, GameAction::Action1))
+        .replace("{p2}", &players.prompt_label(PlayerId::P2, GameAction::Action1))
+}
+
 impl FroggerGame {
     fn menu_style(&self) -> MenuStyle {
         MenuStyle::from_theme(&ChaosTheme::for_mode(self.chaos_mode))
@@ -40,6 +48,7 @@ impl FroggerGame {
                 TitleItem::Single => strings.tr("title.single").to_string(),
                 TitleItem::Coop => strings.tr("title.coop").to_string(),
                 TitleItem::Achievements => strings.tr("title.achievements").to_string(),
+                TitleItem::Settings => strings.tr("title.settings").to_string(),
                 TitleItem::Language => format!(
                     "{}: {}",
                     strings.tr("title.language"),
@@ -49,7 +58,15 @@ impl FroggerGame {
             })
             .collect();
         let hint = strings.tr("title.hint").to_string();
-        let controls = strings.tr("title.controls").to_string();
+        let hop_keys = |player: PlayerId| {
+            [GameAction::MoveUp, GameAction::MoveLeft, GameAction::MoveDown, GameAction::MoveRight]
+                .map(|action| ctx.players.prompt_label(player, action))
+                .join("/")
+        };
+        let controls = strings
+            .tr("title.controls")
+            .replace("{p1}", &hop_keys(PlayerId::P1))
+            .replace("{p2}", &hop_keys(PlayerId::P2));
         let tagline = strings.tr("title.tagline").to_string();
 
         let layout = title_layout(&title, ctx.window_size, self.title_art.as_ref(), &crate::constants::TITLE_MENU);
@@ -65,6 +82,9 @@ impl FroggerGame {
         let cx = ctx.window_size.x / 2.0;
         ctx.ui.label_centered(&controls, Vec2::new(cx, rect.y + rect.height + 24.0));
         ctx.ui.label_centered(&tagline, Vec2::new(cx, rect.y + rect.height + 48.0));
+        if self.settings_menu.is_open() {
+            self.settings_menu.draw_in_context(ctx, &style);
+        }
     }
 
     fn draw_mode_select(&self, ctx: &mut GameContext, selection: u8) {
@@ -155,7 +175,7 @@ impl FroggerGame {
         if self.state == GameState::GameOver {
             let style = self.menu_style();
             let title = ctx.strings.tr("over.window").to_string();
-            let again = ctx.strings.tr("over.again").to_string();
+            let again = action_prompt(ctx, &ctx.players.for_match(self.mode == GameMode::SinglePlayer), "over.again");
             let hint = ctx.strings.tr("over.hint").to_string();
             let score_line = self.final_score_line(ctx);
             let panel = MenuPanel::new(&title, Vec2::new(cx, cy), 400.0, 2);
@@ -167,17 +187,16 @@ impl FroggerGame {
 
         if self.pause.is_active() {
             let style = self.menu_style();
+            let text = |key: &str| ctx.strings.tr(key).to_string();
+            let title = text("pause.title");
+            let items = ["pause.resume", "pause.restart", "pause.quit_title", "pause.exit_game"].map(text);
+            let hint = text("pause.hint");
             let labels = PauseMenuLabels {
-                title: ctx.strings.tr("pause.title"),
-                items: [
-                    ctx.strings.tr("pause.resume"),
-                    ctx.strings.tr("pause.restart"),
-                    ctx.strings.tr("pause.quit_title"),
-                    ctx.strings.tr("pause.exit_game"),
-                ],
-                hint: ctx.strings.tr("pause.hint"),
+                title: &title,
+                items: items.each_ref().map(String::as_str),
+                hint: &hint,
             };
-            self.pause.draw_labeled(ctx.ui, ctx.window_size, &style, &labels);
+            self.pause.draw_labeled_with_settings(ctx, &style, &labels);
         }
     }
 

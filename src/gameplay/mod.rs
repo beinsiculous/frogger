@@ -49,8 +49,11 @@ impl FroggerGame {
         // draws in the UI pass and the engine holds the backdrop still with
         // the rest of the world.
         if self.state == GameState::Playing {
-            let action = self.pause.update(ctx.players, ctx.input, ctx.window_size);
+            let action = self.pause.update_with_settings(ctx);
             ctx.time_scale = self.pause.time_scale();
+            if self.pause.take_locale_changed() {
+                crate::achievements::register_all(ctx.achievements, ctx.strings);
+            }
             match action {
                 PauseAction::Restart => { self.start_game(ctx); return; }
                 PauseAction::QuitToTitle => { self.reset_to_title(ctx); return; }
@@ -63,7 +66,7 @@ impl FroggerGame {
                 }
                 PauseAction::Idle => {}
             }
-            self.music.follow_pause(ctx, self.pause.is_active());
+            self.music.follow_pause(ctx, self.pause.is_active() && !self.pause.settings_open());
             if self.pause.is_active() {
                 return;
             }
@@ -188,6 +191,7 @@ impl FroggerGame {
     /// Read this chicken's hop input (1P merges both player slots), apply at
     /// most one hop, then resolve what it landed on.
     fn try_hop(&mut self, ctx: &mut GameContext, index: usize) {
+        let bindings = ctx.players.for_match(self.mode == GameMode::SinglePlayer);
         let players: &[PlayerId] = match self.mode {
             GameMode::SinglePlayer => &[PlayerId::P1, PlayerId::P2],
             GameMode::TwoPlayerCoop => {
@@ -195,7 +199,7 @@ impl FroggerGame {
             }
         };
         let just = |action: GameAction| {
-            players.iter().any(|&player| ctx.players.just_activated(player, action, ctx.input))
+            players.iter().any(|&player| bindings.just_activated(player, action, ctx.input))
         };
         let Some(hop) = resolve_hop(
             just(GameAction::MoveUp),
