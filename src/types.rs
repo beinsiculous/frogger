@@ -458,6 +458,8 @@ pub struct FroggerGame {
 
     /// Shared pause menu; only Playing is pausable (see the pause gate).
     pub(crate) pause: PauseMenu,
+    /// The Settings menu the pause menu also carries, opened from the title screen.
+    pub(crate) settings_menu: SettingsMenu,
     /// The title screen's art, loaded in `init`; `None` when it did not load, and the
     /// title keeps its plain centred menu.
     pub(crate) title_art: Option<TitleArt>,
@@ -490,7 +492,8 @@ impl Default for FroggerGame {
             deaths_this_round: 0,
             fills_this_round: [0; 2],
             total_homes: 0,
-            pause: PauseMenu::new(),
+            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()),
+            settings_menu: SettingsMenu::new(crate::menu::settings_descriptor()),
             title_art: None,
             music: crate::music::Music::default(),
         }

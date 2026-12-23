@@ -164,7 +164,13 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   The source README gives reproducible commands and tool revisions.
 - Historical editor scores require their original bank and LICENSE restored together
   from Git, separately from the new bank. Do not retarget old scores to this synthesis.
-- Website release bundles use game `/games/chicken-coop/v10/` and editor
+- **Settings:** the engine's shared `SettingsMenu` opens from the title row and from the pause
+  menu, both built from `settings_descriptor()` in `menu.rs`, which names what each
+  `GameAction` does here. `main.rs` and the non-editor half of `web_entry.rs` name the studio
+  slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
+  devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
+  holds it.
+- Website release bundles use game `/games/chicken-coop/v11/` and editor
   `/playground/frogger/v8/`. The matching site content and bundles
   are prepared in `insiculous_web`; its dev/main merges deploy staging/production.
   Keep the current and previous versions on the site for deploy overlap and rollback; older releases live in Git history. The four-place checklists in

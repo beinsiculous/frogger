@@ -27,6 +27,7 @@ pub(crate) enum TitleItem {
     Single,
     Coop,
     Achievements,
+    Settings,
     Language,
     Exit,
 }
@@ -39,6 +40,7 @@ pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
     TitleItem::Achievements,
+    TitleItem::Settings,
     TitleItem::Language,
     TitleItem::Exit,
 ];
@@ -46,6 +48,7 @@ pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
 pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
+    TitleItem::Settings,
     TitleItem::Language,
     TitleItem::Exit,
 ];
@@ -76,8 +79,25 @@ pub(crate) fn mode_hint_key(mode: ChaosMode) -> &'static str {
     }
 }
 
+/// What the shared Settings menu shows for Chicken Coop, from the title and from the pause menu.
+pub(crate) fn settings_descriptor() -> SettingsDescriptor {
+    SettingsDescriptor::new().with_player_count(2).with_actions([
+        ActionLabel::new(GameAction::MoveUp, "settings.action.hop_up", "Hop Up"),
+        ActionLabel::new(GameAction::MoveDown, "settings.action.hop_down", "Hop Down"),
+        ActionLabel::new(GameAction::MoveLeft, "settings.action.hop_left", "Hop Left"),
+        ActionLabel::new(GameAction::MoveRight, "settings.action.hop_right", "Hop Right"),
+        ActionLabel::new(GameAction::Action1, "settings.action.play_again", "Play Again"),
+    ])
+}
+
 impl FroggerGame {
     pub(crate) fn update_title_input(&mut self, ctx: &mut GameContext, selection: u8) {
+        if self.settings_menu.is_open() {
+            if self.settings_menu.update(ctx).locale_changed {
+                crate::achievements::register_all(ctx.achievements, ctx.strings);
+            }
+            return;
+        }
         let input = MenuInput::read(ctx.input);
         let mouse = title_layout("", ctx.window_size, self.title_art.as_ref(), &crate::constants::TITLE_MENU)
             .panel
@@ -90,6 +110,9 @@ impl FroggerGame {
         self.state = GameState::TitleScreen { selection };
 
         if input.confirm || mouse.clicked.is_some() {
+            // A Party Room guest steers these menus too, but the host's own preferences
+            // answer to the devices on this machine only.
+            let local_confirm = MenuInput::read_local_title_confirm(ctx.input) || mouse.clicked.is_some();
             match TITLE_ITEMS[selection as usize % TITLE_ITEMS.len()] {
                 TitleItem::Single => {
                     self.mode = GameMode::SinglePlayer;
@@ -100,13 +123,20 @@ impl FroggerGame {
                     self.state = GameState::ModeSelect { selection: 0 };
                 }
                 TitleItem::Achievements => self.state = GameState::Achievements,
-                TitleItem::Language => {
+                TitleItem::Settings if local_confirm => {
+                    self.settings_menu.open();
+                    // From this frame on, so the editor's own shortcuts never act behind it.
+                    ctx.request_modal_input_capture();
+                }
+                TitleItem::Language if local_confirm => {
                     // Language: cycle locale, then re-register achievements
                     // so their names/descriptions pick up the new language
                     // (id-keyed insert — unlock state is untouched).
                     ctx.strings.cycle_locale();
+                    ctx.settings.set_preferred_locale(Some(ctx.strings.current_locale().to_string()));
                     crate::achievements::register_all(ctx.achievements, ctx.strings);
                 }
+                TitleItem::Settings | TitleItem::Language => {}
                 TitleItem::Exit => ctx.request_exit(),
             }
         }

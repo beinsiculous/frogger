@@ -49,8 +49,11 @@ impl FroggerGame {
         // draws in the UI pass and the engine holds the backdrop still with
         // the rest of the world.
         if self.state == GameState::Playing {
-            let action = self.pause.update(ctx.players, ctx.input, ctx.window_size);
+            let action = self.pause.update_with_settings(ctx);
             ctx.time_scale = self.pause.time_scale();
+            if self.pause.take_locale_changed() {
+                crate::achievements::register_all(ctx.achievements, ctx.strings);
+            }
             match action {
                 PauseAction::Restart => { self.start_game(ctx); return; }
                 PauseAction::QuitToTitle => { self.reset_to_title(ctx); return; }
@@ -63,7 +66,7 @@ impl FroggerGame {
                 }
                 PauseAction::Idle => {}
             }
-            self.music.follow_pause(ctx, self.pause.is_active());
+            self.music.follow_pause(ctx, self.pause.is_active() && !self.pause.settings_open());
             if self.pause.is_active() {
                 return;
             }
