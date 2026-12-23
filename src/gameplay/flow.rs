@@ -18,7 +18,7 @@ impl FroggerGame {
     /// State changes on the game-over overlay: Action1 restarts, Menu bails
     /// to the title. During play, Menu is the pause gate's business.
     pub(crate) fn handle_state_input(&mut self, ctx: &mut GameContext) {
-        let primary = ctx.players.just_activated_any(GameAction::Action1, ctx.input);
+        let primary = ctx.players.for_match(self.mode == GameMode::SinglePlayer).just_activated_any(GameAction::Action1, ctx.input);
         let menu = ctx.players.just_activated_any(GameAction::Menu, ctx.input);
         if self.state == GameState::GameOver {
             if primary {

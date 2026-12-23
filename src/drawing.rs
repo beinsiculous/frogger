@@ -15,11 +15,11 @@ use crate::menu::{
 use crate::types::*;
 
 /// The localized line under `key` with both players' `Action1` keys, as now bound, in it.
-fn action_prompt(ctx: &GameContext, key: &str) -> String {
+fn action_prompt(ctx: &GameContext, players: &InputSettings, key: &str) -> String {
     ctx.strings
         .tr(key)
-        .replace("{p1}", &ctx.players.prompt_label(PlayerId::P1, GameAction::Action1))
-        .replace("{p2}", &ctx.players.prompt_label(PlayerId::P2, GameAction::Action1))
+        .replace("{p1}", &players.prompt_label(PlayerId::P1, GameAction::Action1))
+        .replace("{p2}", &players.prompt_label(PlayerId::P2, GameAction::Action1))
 }
 
 impl FroggerGame {
@@ -175,7 +175,7 @@ impl FroggerGame {
         if self.state == GameState::GameOver {
             let style = self.menu_style();
             let title = ctx.strings.tr("over.window").to_string();
-            let again = action_prompt(ctx, "over.again");
+            let again = action_prompt(ctx, &ctx.players.for_match(self.mode == GameMode::SinglePlayer), "over.again");
             let hint = ctx.strings.tr("over.hint").to_string();
             let score_line = self.final_score_line(ctx);
             let panel = MenuPanel::new(&title, Vec2::new(cx, cy), 400.0, 2);

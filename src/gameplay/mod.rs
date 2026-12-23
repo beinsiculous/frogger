@@ -191,6 +191,7 @@ impl FroggerGame {
     /// Read this chicken's hop input (1P merges both player slots), apply at
     /// most one hop, then resolve what it landed on.
     fn try_hop(&mut self, ctx: &mut GameContext, index: usize) {
+        let bindings = ctx.players.for_match(self.mode == GameMode::SinglePlayer);
         let players: &[PlayerId] = match self.mode {
             GameMode::SinglePlayer => &[PlayerId::P1, PlayerId::P2],
             GameMode::TwoPlayerCoop => {
@@ -198,7 +199,7 @@ impl FroggerGame {
             }
         };
         let just = |action: GameAction| {
-            players.iter().any(|&player| ctx.players.just_activated(player, action, ctx.input))
+            players.iter().any(|&player| bindings.just_activated(player, action, ctx.input))
         };
         let Some(hop) = resolve_hop(
             just(GameAction::MoveUp),
