@@ -193,7 +193,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- Build the playable game for `/games/chicken-coop/v14/`. The local editor
+- Build the playable game for `/games/chicken-coop/v15/`. The local editor
   uses `/playground/frogger/v10/` for its changed asset set. Studio keeps
   the published v9 editor and its original assets together until a separate
   editor rollout. Keep the previous playable version for rollback. The checks in
