@@ -44,6 +44,9 @@ LocaleFile(
         "over.homes": "nests",
         "over.again": "{p1} / {p2} to sail again",
         "over.hint": "ESC for the harbor screen",
+        "touch.again": "{button} to sail again",
+        "touch.over_hint": "Menu for the harbor screen",
+        "touch.back": "Tap to sail back",
 
         // Pause menu
         "pause.title": "ANCHORED",

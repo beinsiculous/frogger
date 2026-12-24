@@ -170,7 +170,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- Website release bundles use game `/games/chicken-coop/v13/` and editor
+- Website release bundles use game `/games/chicken-coop/v14/` and editor
   `/playground/frogger/v9/`. The matching site content and bundles
   are prepared in `insiculous_web`; its dev/main merges deploy staging/production.
   Keep the current and previous versions on the site for deploy overlap and rollback; older releases live in Git history. The four-place checklists in

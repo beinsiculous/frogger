@@ -31,6 +31,8 @@ mod spawning;
 mod settings_tests;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod touch_tests;
 mod types;
 
 #[cfg(target_arch = "wasm32")]
@@ -63,6 +65,10 @@ pub fn game_config(asset_base: &str) -> GameConfig {
         .with_startup_splashes(STARTUP_CARDS)
         .with_window_icon(WINDOW_ICON)
         .with_asset_base_path(asset_base)
+        .with_touch_controls(
+            TouchControls::new(TouchLayout::DpadAction)
+                .with_button(GameAction::Action1, "Start"),
+        )
 }
 
 /// Load one synced sheet by the path its spec names. Fail-loud: the sheets

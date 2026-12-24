@@ -69,19 +69,21 @@ impl FroggerGame {
             .replace("{p2}", &hop_keys(PlayerId::P2));
         let tagline = strings.tr("title.tagline").to_string();
 
-        let layout = title_layout(&title, ctx.window_size, self.title_art.as_ref(), &crate::constants::TITLE_MENU);
+        let layout = title_layout(&title, ctx.window_size, self.title_art.as_ref(), &crate::constants::TITLE_MENU, ctx.touch.menu_scale());
         draw_title_art(ctx.ui, ctx.window_size, &layout, self.title_art.as_ref());
         let panel = layout.panel;
         let mut y = panel.begin(ctx.ui, &style);
         for (i, item) in items.iter().enumerate() {
             y = panel.item(ctx.ui, y, item, i as u8 == selection, &style);
         }
-        panel.hint(ctx.ui, &hint, &style);
+        panel.hint(ctx.ui, ctx.touch.wording(&hint, ""), &style);
 
         let rect = panel.panel_rect();
         let cx = ctx.window_size.x / 2.0;
-        ctx.ui.label_centered(&controls, Vec2::new(cx, rect.y + rect.height + 24.0));
-        ctx.ui.label_centered(&tagline, Vec2::new(cx, rect.y + rect.height + 48.0));
+        if !ctx.touch.is_shown() {
+            ctx.ui.label_centered(&controls, Vec2::new(cx, rect.y + rect.height + 24.0));
+            ctx.ui.label_centered(&tagline, Vec2::new(cx, rect.y + rect.height + 48.0));
+        }
         if self.settings_menu.is_open() {
             self.settings_menu.draw_in_context(ctx, &style);
         }
@@ -97,7 +99,7 @@ impl FroggerGame {
         let hint_mode = ChaosMode::ALL[selection as usize % ChaosMode::ALL.len()];
         let hint = ctx.strings.tr(mode_hint_key(hint_mode)).to_string();
 
-        let panel = chaos_panel(&title, ctx.window_size);
+        let panel = chaos_panel(&title, ctx.window_size, ctx.touch.menu_scale());
         let mut y = panel.begin(ctx.ui, &style);
         for (i, &mode) in ChaosMode::ALL.iter().enumerate() {
             let c = ChaosTheme::for_mode(mode).banner_color;
@@ -113,7 +115,7 @@ impl FroggerGame {
         let unlocked = ctx.achievements.unlocked_count();
         let window_title = ctx.strings.tr("ach.window").to_string();
         let unlocked_word = ctx.strings.tr("ach.unlocked").to_string();
-        let hint = ctx.strings.tr("ach.hint").to_string();
+        let hint = ctx.strings.tr(ctx.touch.wording("ach.hint", "touch.back")).to_string();
 
         let panel = achievements_panel(&window_title, ctx.window_size);
         let first_y = panel.begin(ctx.ui, &style);
@@ -175,10 +177,14 @@ impl FroggerGame {
         if self.state == GameState::GameOver {
             let style = self.menu_style();
             let title = ctx.strings.tr("over.window").to_string();
-            let again = action_prompt(ctx, &ctx.players.for_match(self.mode == GameMode::SinglePlayer), "over.again");
-            let hint = ctx.strings.tr("over.hint").to_string();
+            let players = ctx.players.for_match(self.mode == GameMode::SinglePlayer);
+            let again = match ctx.touch.label(GameAction::Action1) {
+                Some(button) => ctx.strings.tr("touch.again").replace("{button}", button),
+                None => action_prompt(ctx, &players, "over.again"),
+            };
+            let hint = ctx.strings.tr(ctx.touch.wording("over.hint", "touch.over_hint")).to_string();
             let score_line = self.final_score_line(ctx);
-            let panel = MenuPanel::new(&title, Vec2::new(cx, cy), 400.0, 2);
+            let panel = MenuPanel::new(&title, Vec2::new(cx, cy), 400.0, 2).scaled(ctx.touch.menu_scale());
             let mut y = panel.begin(ctx.ui, &style);
             y = panel.line(ctx.ui, y, &score_line, &style);
             panel.line(ctx.ui, y, &again, &style);
@@ -219,7 +225,7 @@ impl FroggerGame {
             ),
             hud::round_line(ctx.window_size),
         );
-        if self.state == GameState::Playing {
+        if self.state == GameState::Playing && !ctx.touch.is_shown() {
             let pause_hint = ctx.strings.tr("hud.pause_hint").to_string();
             ctx.ui.label_styled(&pause_hint, hud::pause_hint(ctx.window_size),
                 Color::new(0.6, 0.6, 0.65, 1.0), 12.0);

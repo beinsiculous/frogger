@@ -42,6 +42,9 @@ LocaleFile(
         "over.homes": "nests",
         "over.again": "{p1} / {p2} to play again",
         "over.hint": "ESC for title screen",
+        "touch.again": "{button} to play again",
+        "touch.over_hint": "Menu for title screen",
+        "touch.back": "Tap to go back",
 
         // Pause menu
         "pause.title": "PAUSED",

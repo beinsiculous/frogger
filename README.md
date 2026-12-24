@@ -18,6 +18,8 @@ The same build runs in the browser at [beinsiculous.com/playground/chicken-coop/
 
 ## Controls
 
+On a touch screen the controls are on the screen: a direction pad and Start, beside Menu, which pauses or goes back. Tap a menu row to choose it.
+
 | Action | P1 | P2 | Gamepad |
 |--------|----|----|---------|
 | Hop | WASD | Arrows | D-pad / stick |
