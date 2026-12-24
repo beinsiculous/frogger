@@ -16,6 +16,27 @@ cargo test                   # run the headless suite
 
 The same build runs in the browser at [beinsiculous.com/playground/chicken-coop/](https://beinsiculous.com/playground/chicken-coop/): the game inside the editor, layout only — the rules are compiled in and nothing you change there persists.
 
+## Players
+
+Play immediately as a guest or open **Players** on the title screen. Use
+the arrows and Enter or the D-pad and A to choose a seat, create a player,
+pick a look and **Apply**. You can type a name or choose letters on screen.
+Each local player can have a different name and outfit.
+
+Guests start with a round speckled hen for P1 and a tall barred hen for P2.
+Either player can pick either bird, then try a chef hat or cracked eggshell.
+Watch your hats hop all four ways. Each bird in a nest keeps the hat it wore
+when it arrived, even if you change hats on the next crossing.
+
+Pause with Escape or Start and open **Players** to change gear mid-match.
+Choose **Cancel** to keep your previous look. **Animate** and **Step pose**
+let you inspect the outfit at your own pace. Change seats and names at the
+title screen.
+
+Named players save locally for this game. Guest outfits last for the session.
+If the game reports **Session only**, your changes will last until you leave.
+Everyone on the device shares scores and achievements.
+
 ## Controls
 
 | Action | P1 | P2 | Gamepad |
@@ -69,13 +90,10 @@ The neon frog build is gone; this is the Chicken Coop build.
 - **The player is a chicken.** The oldest joke in the world, finally playable.
 - **Co-op is the pun.** Two players = two chickens = a co-op that is, in fact,
   a chicken coop. Shared nests and score, individual lives.
-- **The cast is signed off.** The round chicken is P1 and the tall one P2 (they
-  are drawn *and* collided with differently — see `CHICKEN_HALF`); the traffic
-  is sushi, hot dog and donut carts; the rafts are celery and baguette; the
-  crackers sink; the bun snaps; the nests are breadboxes.
-- **No cameo, no egg mechanics.** Deion and Cubert do not appear, and eggs stay
-  visual — the nest's own broadcast flag. Both are filed as issues rather than
-  half-built.
+- Either seat can play the round or tall chicken. Both use the same
+  collision width. The traffic is sushi, hot dog and donut carts. Cross
+  the soup on celery, baguettes and crackers. Watch the breadbox nests
+  for a snapping bun. Eggshells are decorations.
 - **Art rules:** style SSOT is `deion_assets/DEION_STYLE.md` (the
   `deion_assets -> ../../deion_assets` symlink, read-only). 16 px base cell,
   nearest filtering, one art pixel per window pixel (`RENDER_UNIT = 80`).

@@ -27,6 +27,7 @@ pub(crate) enum TitleItem {
     Single,
     Coop,
     Achievements,
+    Players,
     Settings,
     Language,
     Exit,
@@ -40,6 +41,7 @@ pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
     TitleItem::Achievements,
+    TitleItem::Players,
     TitleItem::Settings,
     TitleItem::Language,
     TitleItem::Exit,
@@ -48,6 +50,7 @@ pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
 pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
+    TitleItem::Players,
     TitleItem::Settings,
     TitleItem::Language,
     TitleItem::Exit,
@@ -123,6 +126,10 @@ impl FroggerGame {
                     self.state = GameState::ModeSelect { selection: 0 };
                 }
                 TitleItem::Achievements => self.state = GameState::Achievements,
+                TitleItem::Players if local_confirm => {
+                    self.open_players(ctx, engine_core::players_menu::Entry::Title);
+                }
+                TitleItem::Players => {}
                 TitleItem::Settings if local_confirm => {
                     self.settings_menu.open();
                     // From this frame on, so the editor's own shortcuts never act behind it.

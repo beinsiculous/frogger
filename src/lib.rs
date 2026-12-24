@@ -32,6 +32,8 @@ mod settings_tests;
 #[cfg(test)]
 mod test_support;
 mod types;
+mod wardrobe;
+mod player_labels;
 
 #[cfg(target_arch = "wasm32")]
 mod web_entry;
@@ -87,6 +89,7 @@ impl Game for FroggerGame {
         let font_path = std::path::Path::new(ctx.assets.base_path()).join("fonts/font.ttf");
         if let Ok(font) = ctx.ui.load_font_file(&font_path.to_string_lossy()) {
             ctx.ui.set_default_font(font);
+            self.player_font = engine_core::players_menu::names::PlayerFont::capture(ctx.ui);
         }
 
         let tex = ctx.assets.create_solid_color(1, 1, [255, 255, 255, 255]).unwrap();
@@ -96,8 +99,9 @@ impl Game for FroggerGame {
         // Every sheet's path, cell and measured bounds is in `constants.rs`'s
         // sheets block; each PNG and its `.sheet.ron` sidecar is a synced copy
         // under `assets/sprites/`.
-        self.sheets.chicken_round = load_sheet(ctx.assets, &CHICKEN_ROUND);
-        self.sheets.chicken_tall = load_sheet(ctx.assets, &CHICKEN_TALL);
+        let fallback = load_sheet(ctx.assets, &CHICKEN_ROUND);
+        self.wardrobe = Some(wardrobe::load(ctx, &fallback));
+        self.sheets.chickens = [fallback.clone(), fallback];
         self.sheets.sushi_cart = load_sheet(ctx.assets, &SUSHI_CART);
         self.sheets.donut_cart = load_sheet(ctx.assets, &DONUT_CART);
         self.sheets.hot_dog_cart = load_sheet(ctx.assets, &HOT_DOG_CART);
@@ -128,6 +132,13 @@ impl Game for FroggerGame {
 
     fn update(&mut self, ctx: &mut GameContext) {
         self.music.update(ctx);
+        if self.update_players(ctx) {
+            if self.pause.is_active() {
+                ctx.time_scale = self.pause.time_scale();
+            }
+            self.draw_ui(ctx);
+            return;
+        }
         match self.state.clone() {
             GameState::TitleScreen { selection } => self.update_title_input(ctx, selection),
             GameState::ModeSelect { selection } => self.update_mode_select_input(ctx, selection),

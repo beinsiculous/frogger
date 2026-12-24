@@ -50,6 +50,12 @@ impl FroggerGame {
         // the rest of the world.
         if self.state == GameState::Playing {
             let action = self.pause.update_with_settings(ctx);
+            if self.pause.take_players_request() {
+                self.open_players(
+                    ctx,
+                    engine_core::players_menu::Entry::Pause(self.human_seats()),
+                );
+            }
             ctx.time_scale = self.pause.time_scale();
             if self.pause.take_locale_changed() {
                 crate::achievements::register_all(ctx.achievements, ctx.strings);
