@@ -14,38 +14,240 @@ def note(key, tick, duration=90, velocity=96):
     return dict(pitch=key, start_tick=tick, duration_ticks=duration, velocity=velocity)
 
 
+def osc(waveform, frequency=440.0, amplitude=1.0, detune_cents=0.0):
+    return dict(
+        waveform=waveform,
+        start_frequency_hz=frequency,
+        end_frequency_hz=frequency,
+        amplitude=amplitude,
+        detune_cents=detune_cents,
+    )
+
+
+def env(attack, decay, sustain, release=0.05):
+    return dict(
+        attack_seconds=attack,
+        decay_seconds=decay,
+        sustain_level=sustain,
+        release_seconds=release,
+    )
+
+
+def low_pass(cutoff_hz, envelope_amount, resonance, stages=4, key_tracking_ratio=0.6):
+    return dict(
+        mode='low_pass',
+        cutoff_hz=cutoff_hz,
+        envelope_amount=envelope_amount,
+        resonance=resonance,
+        stages=stages,
+        key_tracking=True,
+        key_tracking_ratio=key_tracking_ratio,
+    )
+
+
+def synth_patch(name, seed, gain, envelope, **extra):
+    patch = dict(
+        name=name,
+        sample_rate=32000,
+        seed=seed,
+        gain=gain,
+        duration_seconds=1.0,
+        pitch_tracking=True,
+        envelope=envelope,
+    )
+    patch.update(extra)
+    return patch
+
+
 def main():
-    specifications = [
-        ('offbeat_bass',58,'saw',0.27,0.17,True),
-        ('carnival_lead',0,'square',0.18,0.16,True),
-        ('ska_chord',1,'saw',0.14,0.075,True),
-        ('crosswalk_kick',0,'sine',0.80,0.13,False),
-        ('crosswalk_snare',0,'noise',0.42,0.085,False),
-        ('swing_hat',0,'noise',0.14,0.024,False),
-        ('round_hop',56,'triangle',0.65,0.20,True),
-        ('tall_hop',72,'sine',0.68,0.105,True),
-        ('coop_crash',57,'saw',0.95,0.26,True),
-        ('carnival_tom',47,'sine',0.26,0.11,True),
+    # Original NanoStudio-derived synthesis specs: keep exact MIDI programs, keys, and timings.
+    patch_specs = [
+        (
+            'offbeat_bass',
+            58,
+            synth_patch(
+                'offbeat_bass',
+                11600,
+                0.26,
+                env(0.002, 0.16, 0.10),
+                oscillator_mode='mix',
+                oscillators=[osc('saw', 440.0, 1.0)],
+                filter=low_pass(1150.0, 1.5, 0.50, stages=4, key_tracking_ratio=0.85),
+                filter_envelope=env(0.002, 0.15, 0.12),
+                waveshaper=dict(drive=2.1, contour=0.0, level=0.60),
+            ),
+        ),
+        (
+            'carnival_lead',
+            0,
+            synth_patch(
+                'carnival_lead',
+                11601,
+                0.20,
+                env(0.002, 0.17, 0.15),
+                oscillator_mode='sync',
+                oscillators=[osc('saw', 440.0, 0.86, detune_cents=4.0)],
+                sync=dict(ratio=1.95, modulation_octaves=True, dc_block_hz=15.0),
+                filter=low_pass(2600.0, 1.25, 0.34, stages=2, key_tracking_ratio=0.55),
+                lfo=dict(
+                    rate_hz=6.0,
+                    destination='pitch',
+                    waveform='sine',
+                    depth_cents=15.0,
+                ),
+            ),
+        ),
+        (
+            'ska_chord',
+            1,
+            synth_patch(
+                'ska_chord',
+                11602,
+                0.15,
+                env(0.001, 0.08, 0.0),
+                oscillator_mode='mix',
+                oscillators=[
+                    osc('pulse30', 440.0, 0.68, detune_cents=-6.0),
+                    osc('saw_odd', 440.0, 0.56, detune_cents=6.0),
+                ],
+                filter=low_pass(2400.0, 1.4, 0.26, stages=4, key_tracking_ratio=0.5),
+            ),
+        ),
+        (
+            'round_hop',
+            56,
+            synth_patch(
+                'round_hop',
+                11606,
+                0.85,
+                env(0.002, 0.19, 0.22),
+                oscillator_mode='mix',
+                oscillators=[
+                    osc('triangle', 440.0, 0.76),
+                    osc('fm_crystal', 440.0, 0.46, detune_cents=5.0),
+                ],
+                filter=low_pass(3000.0, 1.35, 0.30, stages=4, key_tracking_ratio=0.6),
+                aux_envelope=dict(
+                    envelope=env(0.006, 0.08, 0.0),
+                    pitch_depth_cents=260.0,
+                ),
+            ),
+        ),
+        (
+            'tall_hop',
+            72,
+            synth_patch(
+                'tall_hop',
+                11607,
+                0.95,
+                env(0.002, 0.13, 0.0),
+                oscillator_mode='ring2',
+                oscillators=[
+                    osc('sine3', 440.0, 0.84, detune_cents=1200.0),
+                    osc('square_triangle', 440.0, 0.78, detune_cents=700.0),
+                ],
+                filter=low_pass(3200.0, 1.5, 0.38, stages=4, key_tracking_ratio=0.7),
+                aux_envelope=dict(
+                    envelope=env(0.008, 0.09, 0.0),
+                    pitch_depth_cents=380.0,
+                ),
+                waveshaper=dict(drive=2.2, contour=0.0, level=0.88),
+            ),
+        ),
+        (
+            'coop_crash',
+            57,
+            synth_patch(
+                'coop_crash',
+                11608,
+                0.78,
+                env(0.002, 0.25, 0.08),
+                oscillator_mode='ring',
+                oscillators=[
+                    osc('square_triangle', 220.0, 0.88, detune_cents=700.0),
+                    osc('saw_odd', 220.0, 0.84),
+                ],
+                filter=low_pass(1550.0, 1.7, 0.44, stages=4, key_tracking_ratio=0.6),
+                aux_envelope=dict(
+                    envelope=env(0.008, 0.22, 0.0),
+                    pitch_depth_cents=-520.0,
+                ),
+                lfo=dict(
+                    rate_hz=11.0,
+                    destination='pitch',
+                    waveform='sine',
+                    depth_cents=95.0,
+                ),
+                waveshaper=dict(drive=2.0, contour=0.0, level=0.74),
+            ),
+        ),
+        (
+            'carnival_tom',
+            47,
+            synth_patch(
+                'carnival_tom',
+                11609,
+                0.30,
+                env(0.001, 0.13, 0.0),
+                oscillator_mode='mix',
+                oscillators=[
+                    osc('sine', 440.0, 0.90),
+                    osc('triangle', 440.0, 0.35),
+                ],
+                filter=low_pass(1400.0, 1.2, 0.22, stages=2, key_tracking_ratio=0.5),
+                aux_envelope=dict(
+                    envelope=env(0.001, 0.09, 0.0),
+                    pitch_depth_cents=-480.0,
+                ),
+            ),
+        ),
     ]
-    instruments=[]
-    for index,(name,program,waveform,gain,decay,pitched) in enumerate(specifications):
-        frequency=220.0 if name=='coop_crash' else 440.0
-        patch=dict(name=name,sample_rate=32000,seed=11600+index,gain=gain,
-                   duration_seconds=1.0,pitch_tracking=pitched,
-                   oscillators=[dict(waveform=waveform,start_frequency_hz=frequency if pitched else 170.0,
-                                     end_frequency_hz=frequency if pitched else 43.0,amplitude=1.0)],
-                   envelope=dict(attack_seconds=0.001,decay_seconds=decay,sustain_level=0.0,release_seconds=0.05))
-        if name in ('offbeat_bass','coop_crash','ska_chord'):
-            patch['filter']=dict(cutoff_hz={'offbeat_bass':650.0,'coop_crash':1100.0,'ska_chord':2000.0}[name],
-                                 envelope_amount=1.3,resonance=0.18,stages=2)
-        if name=='round_hop':
-            patch['oscillators'].append(dict(waveform='sine',start_frequency_hz=1760.0,end_frequency_hz=1760.0,amplitude=0.22))
-        if name=='tall_hop':
-            patch['oscillators'].append(dict(waveform='triangle',start_frequency_hz=880.0,end_frequency_hz=880.0,amplitude=0.40))
-        if name in ('crosswalk_snare','swing_hat'):
-            patch['filter']=dict(mode='high_pass',cutoff_hz=1100.0 if name=='crosswalk_snare' else 6800.0,stages=1)
-        save(SOURCE/'patches'/f'{name}.json',patch)
-        instruments.append(dict(name=name,source=dict(type='synth',patch=f'patches/{name}.json'),midi_program=program,gain=1.0,pan=0.0))
+
+    for name, _, patch in patch_specs:
+        save(SOURCE / 'patches' / f'{name}.json', patch)
+
+    drum_specs = {
+        'crosswalk_kick': ('maxwell', 36, 0.72, 0.08, 0.12),
+        'crosswalk_snare': ('chiptune', 37, 0.50, 0.07, 0.11),
+        'swing_hat': ('chiptune', 40, 0.24, 0.04, 0.05),
+    }
+
+    specifications = [
+        ('offbeat_bass', 58, True),
+        ('carnival_lead', 0, True),
+        ('ska_chord', 1, True),
+        ('crosswalk_kick', 0, False),
+        ('crosswalk_snare', 0, False),
+        ('swing_hat', 0, False),
+        ('round_hop', 56, True),
+        ('tall_hop', 72, True),
+        ('coop_crash', 57, True),
+        ('carnival_tom', 47, True),
+    ]
+    instruments = []
+    for name, program, pitched in specifications:
+        if pitched:
+            instruments.append(
+                dict(
+                    name=name,
+                    source=dict(type='synth', patch=f'patches/{name}.json'),
+                    midi_program=program,
+                    gain=1.0,
+                    pan=0.0,
+                )
+            )
+        else:
+            kit_name, base_note, gain, _, _ = drum_specs[name]
+            instruments.append(
+                dict(
+                    name=name,
+                    source=dict(type='drum_kit', kit=kit_name, base_note=base_note),
+                    midi_program=program,
+                    gain=gain,
+                    pan=0.0,
+                )
+            )
+
     tracks=[dict(name=name,instrument=instrument,notes=[]) for name,instrument in
             [('Bounce',0),('Crosswalk',1),('Upstroke',2),('Kick',3),('Snare',4),('Hat',5),('Tom',9),
              ('galop',6),('squawk',8),('fanfare',6),('cadence',6),('jam',7)]]
@@ -97,7 +299,7 @@ def main():
                  master_gain=0.8,instruments=instruments,tracks=tracks)
     (SOURCE/'crosswalk_carnival.evil').write_text(json.dumps(project,separators=(',',':'))+'\n')
     presets,renders=[],[]
-    for index,(name,program,_,_,_,pitched) in enumerate(specifications):
+    for index,(name,program,pitched) in enumerate(specifications):
         keys={entry['pitch'] for track in tracks if track['instrument']==index for entry in track['notes']}
         if name=='tall_hop':
             keys.update(entry['pitch'] for entry in tracks[7]['notes'])
@@ -105,7 +307,14 @@ def main():
         for key in sorted(keys):
             filename=f'rendered/{name}_{key}.wav'
             renders.append(dict(instrument=index,key=key,ticks=720,wav=filename))
-            zones.append(dict(wav=filename,keys=[key,key],root=key,release_seconds=0.05,longest_note_seconds=0.40))
+            if pitched:
+                longest_note_seconds = 0.40
+                release_seconds = 0.05
+            else:
+                _, _, _, longest_note_seconds, release_seconds = drum_specs[name]
+            zones.append(dict(wav=filename,keys=[key,key],root=key,
+                              release_seconds=release_seconds,
+                              longest_note_seconds=longest_note_seconds))
         if pitched:
             presets.append(dict(name=name,bank=0,program=program,zones=zones))
         else:

@@ -2,27 +2,43 @@
   "name": "offbeat_bass",
   "sample_rate": 32000,
   "seed": 11600,
-  "gain": 0.27,
+  "gain": 0.26,
   "duration_seconds": 1.0,
   "pitch_tracking": true,
+  "envelope": {
+    "attack_seconds": 0.002,
+    "decay_seconds": 0.16,
+    "sustain_level": 0.1,
+    "release_seconds": 0.05
+  },
+  "oscillator_mode": "mix",
   "oscillators": [
     {
       "waveform": "saw",
       "start_frequency_hz": 440.0,
       "end_frequency_hz": 440.0,
-      "amplitude": 1.0
+      "amplitude": 1.0,
+      "detune_cents": 0.0
     }
   ],
-  "envelope": {
-    "attack_seconds": 0.001,
-    "decay_seconds": 0.17,
-    "sustain_level": 0.0,
+  "filter": {
+    "mode": "low_pass",
+    "cutoff_hz": 1150.0,
+    "envelope_amount": 1.5,
+    "resonance": 0.5,
+    "stages": 4,
+    "key_tracking": true,
+    "key_tracking_ratio": 0.85
+  },
+  "filter_envelope": {
+    "attack_seconds": 0.002,
+    "decay_seconds": 0.15,
+    "sustain_level": 0.12,
     "release_seconds": 0.05
   },
-  "filter": {
-    "cutoff_hz": 650.0,
-    "envelope_amount": 1.3,
-    "resonance": 0.18,
-    "stages": 2
+  "waveshaper": {
+    "drive": 2.1,
+    "contour": 0.0,
+    "level": 0.6
   }
 }
