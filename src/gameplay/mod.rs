@@ -44,32 +44,8 @@ pub(crate) fn pose_chicken(world: &mut World, entity: EntityId, facing: Facing, 
 
 impl FroggerGame {
     pub(crate) fn update_gameplay(&mut self, ctx: &mut GameContext) {
-        // Pause gate: only an active match is pausable. While paused the
-        // whole update freezes — no lane movement, no timers; the overlay
-        // draws in the UI pass and the engine holds the backdrop still with
-        // the rest of the world.
-        if self.state == GameState::Playing {
-            let action = self.pause.update_with_settings(ctx);
-            ctx.time_scale = self.pause.time_scale();
-            if self.pause.take_locale_changed() {
-                crate::achievements::register_all(ctx.achievements, ctx.strings);
-            }
-            match action {
-                PauseAction::Restart => { self.start_game(ctx); return; }
-                PauseAction::QuitToTitle => { self.reset_to_title(ctx); return; }
-                PauseAction::ExitGame => { ctx.request_exit(); return; }
-                // Skip the rest of the frame so the resuming keypress can't
-                // leak into gameplay; the world unfreezes next frame.
-                PauseAction::Resumed => {
-                    self.music.follow_pause(ctx, false);
-                    return;
-                }
-                PauseAction::Idle => {}
-            }
-            self.music.follow_pause(ctx, self.pause.is_active() && !self.pause.settings_open());
-            if self.pause.is_active() {
-                return;
-            }
+        if self.state == GameState::Playing && self.pause_holds(ctx) {
+            return;
         }
 
         self.handle_state_input(ctx);
@@ -104,6 +80,31 @@ impl FroggerGame {
         }
 
         board::animate(ctx.world, &self.board_maps, &self.sheets, self.play_time);
+    }
+
+    /// The pause gate: whether the rest of this frame belongs to the pause menu. While it is up the
+    /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass and
+    /// the engine holds the backdrop still with the rest of the world.
+    pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext) -> bool {
+        let action = self.pause.update_with_settings(ctx);
+        ctx.time_scale = self.pause.time_scale();
+        if self.pause.take_locale_changed() {
+            crate::achievements::register_all(ctx.achievements, ctx.strings);
+        }
+        match action {
+            PauseAction::Restart => { self.start_game(ctx); return true; }
+            PauseAction::QuitToTitle => { self.reset_to_title(ctx); return true; }
+            PauseAction::ExitGame => { ctx.request_exit(); return true; }
+            // Skip the rest of the frame so the resuming keypress can't
+            // leak into gameplay; the world unfreezes next frame.
+            PauseAction::Resumed => {
+                self.music.follow_pause(ctx, false);
+                return true;
+            }
+            PauseAction::Idle => {}
+        }
+        self.music.follow_pause(ctx, self.pause.is_active() && !self.pause.settings_open());
+        self.pause.is_active()
     }
 
     /// Count the round-clear beat down, and advance the round in the frame it
@@ -197,6 +198,8 @@ impl FroggerGame {
             GameMode::TwoPlayerCoop => {
                 if index == 0 { &[PlayerId::P1] } else { &[PlayerId::P2] }
             }
+            // Rotten Egg's chickens are its own, read by seat.
+            GameMode::RottenEgg => &[],
         };
         let just = |action: GameAction| {
             players.iter().any(|&player| bindings.just_activated(player, action, ctx.input))
@@ -334,6 +337,13 @@ impl FroggerGame {
             }
         }
 
+        self.sync_lanes(ctx.world, self.play_time);
+        self.sync_bun(ctx);
+        self.sync_life_icons(ctx);
+    }
+
+    /// Every lane segment and its seam ghost where the lane has it, and the crackers' poses.
+    pub(crate) fn sync_lanes(&self, world: &mut World, play_time: f32) {
         for lane in &self.lanes {
             let y = crate::board::tile_center(0, lane.def.row).y;
             let half = lane.def.half_len();
@@ -345,24 +355,21 @@ impl FroggerGame {
                 let ghost_center = center - LANE_PERIOD * center.signum();
                 for (sprite, &(main, ghost)) in pairs.iter().enumerate() {
                     let offset = lane.def.sprite_offset(sprite);
-                    if let Some(transform) = ctx.world.get_mut::<Transform2D>(main) {
+                    if let Some(transform) = world.get_mut::<Transform2D>(main) {
                         transform.position = Vec2::new(center + offset, y);
                     }
-                    if let Some(transform) = ctx.world.get_mut::<Transform2D>(ghost) {
+                    if let Some(transform) = world.get_mut::<Transform2D>(ghost) {
                         transform.position = Vec2::new(ghost_center + offset, y);
                     }
-                    if let Some(rendered) = ctx.world.get_mut::<Sprite>(ghost) {
+                    if let Some(rendered) = world.get_mut::<Sprite>(ghost) {
                         rendered.visible = straddling;
                     }
                 }
             }
         }
         for lane in &self.lanes {
-            pose_lane_crackers(ctx.world, lane, self.chaos_mode, self.play_time);
+            pose_lane_crackers(world, lane, self.chaos_mode, play_time);
         }
-
-        self.sync_bun(ctx);
-        self.sync_life_icons(ctx);
     }
 
     /// The bun surfaces inside the nest it guards, and draws nothing at all

@@ -26,6 +26,7 @@ mod menu;
 mod music;
 #[cfg(test)]
 mod music_tests;
+mod rotten;
 mod spawning;
 #[cfg(test)]
 mod settings_tests;
@@ -93,6 +94,7 @@ impl Game for FroggerGame {
         let font_path = std::path::Path::new(ctx.assets.base_path()).join("fonts/font.ttf");
         if let Ok(font) = ctx.ui.load_font_file(&font_path.to_string_lossy()) {
             ctx.ui.set_default_font(font);
+            self.badge_font = Some(font);
         }
 
         let tex = ctx.assets.create_solid_color(1, 1, [255, 255, 255, 255]).unwrap();
@@ -138,6 +140,7 @@ impl Game for FroggerGame {
             GameState::TitleScreen { selection } => self.update_title_input(ctx, selection),
             GameState::ModeSelect { selection } => self.update_mode_select_input(ctx, selection),
             GameState::Achievements => self.update_achievements_input(ctx),
+            GameState::Rotten => self.update_rotten(ctx),
             _ => self.update_gameplay(ctx),
         }
 

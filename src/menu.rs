@@ -26,6 +26,7 @@ pub(crate) fn achievements_panel(title: &str, window_size: Vec2) -> MenuPanel {
 pub(crate) enum TitleItem {
     Single,
     Coop,
+    Rotten,
     Achievements,
     Settings,
     Language,
@@ -39,6 +40,7 @@ pub(crate) enum TitleItem {
 pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
+    TitleItem::Rotten,
     TitleItem::Achievements,
     TitleItem::Settings,
     TitleItem::Language,
@@ -48,6 +50,7 @@ pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
 pub(crate) const TITLE_ITEMS: &[TitleItem] = &[
     TitleItem::Single,
     TitleItem::Coop,
+    TitleItem::Rotten,
     TitleItem::Settings,
     TitleItem::Language,
     TitleItem::Exit,
@@ -98,7 +101,7 @@ impl FroggerGame {
             }
             return;
         }
-        let input = MenuInput::read(ctx.input);
+        let input = MenuInput::read_first_seats(ctx.input, CLASSIC_SEATS);
         let mouse = title_layout("", ctx.window_size, self.title_art.as_ref(), &crate::constants::TITLE_MENU, ctx.touch.menu_scale())
             .panel
             .mouse_select(ctx.input);
@@ -122,6 +125,10 @@ impl FroggerGame {
                     self.mode = GameMode::TwoPlayerCoop;
                     self.state = GameState::ModeSelect { selection: 0 };
                 }
+                TitleItem::Rotten => {
+                    self.mode = GameMode::RottenEgg;
+                    self.state = GameState::ModeSelect { selection: 0 };
+                }
                 TitleItem::Achievements => self.state = GameState::Achievements,
                 TitleItem::Settings if local_confirm => {
                     self.settings_menu.open();
@@ -143,7 +150,7 @@ impl FroggerGame {
     }
 
     pub(crate) fn update_achievements_input(&mut self, ctx: &mut GameContext) {
-        let input = MenuInput::read(ctx.input);
+        let input = MenuInput::read_first_seats(ctx.input, CLASSIC_SEATS);
         // The page is one big non-selectable list: any click on it dismisses,
         // same as confirm/back.
         // Whole-window dismiss: clicks on headers/margins count too, not
@@ -156,9 +163,22 @@ impl FroggerGame {
         }
     }
 
+    /// The window the chaos menu is laid out in: all of it, or what Rotten Egg's lobby leaves.
+    pub(crate) fn chaos_menu_window(&self, ctx: &GameContext) -> Vec2 {
+        match self.mode {
+            GameMode::RottenEgg => window_above_party_lobby(ctx.window_size, ctx.touch.menu_scale()),
+            _ => ctx.window_size,
+        }
+    }
+
     pub(crate) fn update_mode_select_input(&mut self, ctx: &mut GameContext, selection: u8) {
-        let input = MenuInput::read(ctx.input);
-        let mouse = chaos_panel("", ctx.window_size, ctx.touch.menu_scale()).mouse_select(ctx.input);
+        let is_lobby = self.mode == GameMode::RottenEgg;
+        if is_lobby {
+            self.rotten.seats.update(ctx.input, ctx.players, true);
+        }
+        // A party's room is filling here, so one guest's early press must not start or leave it.
+        let input = if is_lobby { MenuInput::read_local(ctx.input) } else { MenuInput::read_first_seats(ctx.input, CLASSIC_SEATS) };
+        let mouse = chaos_panel("", self.chaos_menu_window(ctx), ctx.touch.menu_scale()).mouse_select(ctx.input);
         let count = ChaosMode::ALL.len() as u8;
         let selection = mouse.hovered.unwrap_or(selection);
         let mut selection = input.navigate(selection, count);
@@ -168,7 +188,10 @@ impl FroggerGame {
         self.state = GameState::ModeSelect { selection };
 
         if input.back {
+            self.rotten.seats.forget_local_partner();
             self.state = GameState::TitleScreen { selection: 0 };
+        } else if is_lobby && !self.rotten.can_start() {
+            // The lobby says what it waits for.
         } else if input.confirm || mouse.clicked.is_some() {
             self.chaos_mode = ChaosMode::ALL[selection as usize];
             // Mirror the runtime selection into the engine context so any

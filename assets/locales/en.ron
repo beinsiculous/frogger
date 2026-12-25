@@ -46,6 +46,22 @@ LocaleFile(
         "touch.over_hint": "Menu for title screen",
         "touch.back": "Tap to go back",
 
+        // Rotten Egg
+        "title.rotten": "Rotten Egg (3-8)",
+        "rotten.join": "Friends join from the party room. Player 2 here: press {p2_left} or {p2_right}.",
+        "rotten.join_touch": "Friends join from the party room.",
+        "rotten.wait": "It takes three chickens to start.",
+        "rotten.rule": "Last one there is a rotten egg.",
+        "rotten.round": "ROUND {round}  -  BASKETS LEFT {baskets}  -  {seconds}",
+        "rotten.ready": "Find your chicken! Off in {seconds}",
+        "rotten.round_over": "Eggs: up and down change lanes, left and right roll. Get in the way!",
+        "rotten.closest": "Time's up with no basket taken. The closest stays in.",
+        "rotten.wins": "PLAYER {n} WINS",
+        "rotten.nobody": "EVERYONE IS ROTTEN",
+        "rotten.most": "Most Rotten: {names} (hits: {hits})",
+        "rotten.no_hits": "No egg hit anybody.",
+        "rotten.again": "{p1} to play again",
+
         // Pause menu
         "pause.title": "PAUSED",
         "pause.resume": "Resume",

@@ -18,8 +18,8 @@ impl FroggerGame {
     /// State changes on the game-over overlay: Action1 restarts, Menu bails
     /// to the title. During play, Menu is the pause gate's business.
     pub(crate) fn handle_state_input(&mut self, ctx: &mut GameContext) {
-        let primary = ctx.players.for_match(self.mode == GameMode::SinglePlayer).just_activated_any(GameAction::Action1, ctx.input);
-        let menu = ctx.players.just_activated_any(GameAction::Menu, ctx.input);
+        let primary = ctx.players.for_match(self.mode == GameMode::SinglePlayer).just_activated_first(CLASSIC_SEATS, GameAction::Action1, ctx.input);
+        let menu = ctx.players.just_activated_first(CLASSIC_SEATS, GameAction::Menu, ctx.input);
         if self.state == GameState::GameOver {
             if primary {
                 self.start_game(ctx);
@@ -34,6 +34,10 @@ impl FroggerGame {
     /// restart, and pause-restart.
     pub(crate) fn start_game(&mut self, ctx: &mut GameContext) {
         self.clear_match_entities(ctx);
+        if self.mode == GameMode::RottenEgg {
+            self.start_rotten(ctx);
+            return;
+        }
 
         self.score = 0;
         self.round = 1;
@@ -81,8 +85,14 @@ impl FroggerGame {
         self.state = GameState::Playing;
         self.music.game.restart(ctx);
         ctx.emit_room_cue(&RoomCue::identity(PlayerId::P1, "Player 1 — Chicken 1", "#3DFA7E"));
+        for cue in watching_cues(CLASSIC_SEATS) {
+            ctx.emit_room_cue(&cue);
+        }
         if self.mode == GameMode::TwoPlayerCoop {
             ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 2", "#F5C451"));
+        } else {
+            // Both players' controls steer the one, so a guest in the second seat plays it too.
+            ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 1", "#F5C451"));
         }
     }
 
@@ -98,15 +108,7 @@ impl FroggerGame {
             ctx.particles
                 .spawn_burst(position, &effects::soup_splash(&theme, self.sheets.white));
         }
-        let poof = spawning::spawn_oneshot(
-            ctx.world,
-            "Feather poof",
-            &FEATHER_POOF,
-            &self.sheets.feather_poof,
-            position,
-            POOF_CLIP,
-        );
-        self.transient_visuals.push(poof);
+        self.show_poof(ctx.world, position);
         ripple_grid(ctx.world, position, GRID_IMPULSE_DEATH);
         // Every cause is one squawk on the game's source: the chicken is only hidden, and
         // its own source would carry the note into its next hop.
@@ -120,6 +122,19 @@ impl FroggerGame {
         if chicken.lives == 0 {
             chicken.retired = true;
         }
+    }
+
+    /// The feather poof every death leaves behind.
+    pub(crate) fn show_poof(&mut self, world: &mut World, position: Vec2) {
+        let poof = spawning::spawn_oneshot(
+            world,
+            "Feather poof",
+            &FEATHER_POOF,
+            &self.sheets.feather_poof,
+            position,
+            POOF_CLIP,
+        );
+        self.transient_visuals.push(poof);
     }
 
     /// A chicken reaches an open nest: score, achievements, the nest's arrival
@@ -285,6 +300,7 @@ impl FroggerGame {
         let mode = match self.mode {
             GameMode::SinglePlayer => "single",
             GameMode::TwoPlayerCoop => "coop",
+            GameMode::RottenEgg => return,
         };
         let _ = ctx.scores.submit(mode, u64::from(self.score));
         self.state = GameState::GameOver;
@@ -292,6 +308,7 @@ impl FroggerGame {
 
     pub(crate) fn reset_to_title(&mut self, ctx: &mut GameContext) {
         self.clear_match_entities(ctx);
+        self.leave_rotten(ctx.world);
         self.state = GameState::TitleScreen { selection: 0 };
     }
 
@@ -353,5 +370,6 @@ pub(crate) fn start_col(mode: GameMode, index: usize) -> u32 {
     match mode {
         GameMode::SinglePlayer => SOLO_START_COL,
         GameMode::TwoPlayerCoop => COOP_START_COLS[index.min(1)],
+        GameMode::RottenEgg => SOLO_START_COL,
     }
 }

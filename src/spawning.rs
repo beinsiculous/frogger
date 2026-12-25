@@ -175,27 +175,32 @@ fn spawn_lane_sprite(
 
 /// The five nests, standing on the home row from the first frame of a match.
 pub(crate) fn spawn_nests(world: &mut World, sheets: &Sheets) -> [Option<EntityId>; 5] {
-    std::array::from_fn(|slot| {
-        let spec = &NEST;
-        let (sprite, animation) = art_components(&sheets.nest, spec, NEST_DEPTH);
-        Some(
-            world
-                .spawn()
-                .with(Name::new(format!("Nest {slot}")))
-                .with(Transform2D::from_parts(nest_center(slot), 0.0, spec.scale()))
-                .with(sprite)
-                .with(animation)
-                .with(nest_machine())
-                .id(),
-        )
-    })
+    std::array::from_fn(|slot| Some(spawn_nest(world, sheets, &format!("Nest {slot}"), nest_center(slot))))
+}
+
+/// One empty nest at `center`.
+pub(crate) fn spawn_nest(world: &mut World, sheets: &Sheets, name: &str, center: Vec2) -> EntityId {
+    let (sprite, animation) = art_components(&sheets.nest, &NEST, NEST_DEPTH);
+    world
+        .spawn()
+        .with(Name::new(name))
+        .with(Transform2D::from_parts(center, 0.0, NEST.scale()))
+        .with(sprite)
+        .with(animation)
+        .with(nest_machine())
+        .id()
 }
 
 /// A nest's world position: centred on its home column, with its canvas's
 /// bottom edge on the home row's bottom edge, so the drawn nest rises into the
 /// top band over the wall.
 pub(crate) fn nest_center(slot: usize) -> Vec2 {
-    Vec2::new(tile_center(HOME_COLS[slot], HOME_ROW).x, NEST_Y)
+    nest_center_at(HOME_COLS[slot])
+}
+
+/// The same for a nest on any column.
+pub(crate) fn nest_center_at(col: u32) -> Vec2 {
+    Vec2::new(tile_center(col, HOME_ROW).x, NEST_Y)
 }
 
 /// The chicken seated in nest `slot` — the arriving player's own chicken,
@@ -229,7 +234,12 @@ pub(crate) fn spawn_seated(
 /// composition (no chicken pixels live in the prop), and the sprite's cell
 /// centre lands on the canvas's straw anchor.
 pub(crate) fn composition_position(slot: usize, spec: &SheetSpec) -> Vec2 {
-    let canvas_top_left = nest_center(slot)
+    composition_at(nest_center(slot), spec)
+}
+
+/// The same for a nest standing at `nest`.
+pub(crate) fn composition_at(nest: Vec2, spec: &SheetSpec) -> Vec2 {
+    let canvas_top_left = nest
         + NEST.sprite_offset()
         + Vec2::new(-NEST.cell.x / 2.0, NEST.cell.y / 2.0);
     // The anchor names a point on that canvas — and canvas y grows downward,

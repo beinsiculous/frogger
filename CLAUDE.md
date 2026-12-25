@@ -116,6 +116,17 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
   The exit is a hand-cleaned master under `deion_assets/topdown/…`, re-exported without
   the prefix, with the `sync.list` line moved to it.
 
+## Rotten Egg (prototype, 3-8 players)
+
+`src/rotten/` is a mode of its own: `sim.rs` is the whole match with no engine in it, `view.rs` the picture, `mod.rs` the room, the input and the cues. It shares the lanes, hazards, hop and nest art, and none of the classic game's five nests (`HOME_COLS`), lives, timer, score, achievements or bun. The eggs are drawn shapes on purpose: no art until Jesse has ruled on how they play.
+
+- **Always one basket fewer than chickens.** A chicken who quits while still looking takes the outermost open basket with it; one who quits seated leaves its basket shut.
+- **A frame's hops are all read before any basket is given.** The nearest to its middle gets it, then a lot drawn from match, round, basket and seat, never the lower number.
+- **Every round ends in `judge`**: baskets gone, clock out, or leavers. It looks for a last chicken first, so nobody is turned rotten by an empty room.
+- **An egg never kills.** It knocks a chicken back a row, and what the chicken lands on has its say a frame later.
+- A hop at the host's machine waits `HOST_HOP_DELAY_SECONDS` while a guest races, because guests see the board late.
+- **Who holds a seat comes from the engine's `PartySeats`.** Only the host's machine moves the lobby and the result screen; the classic modes and the title hear the first two seats (`CLASSIC_SEATS`).
+
 ## Music (Crosswalk Carnival, 2026-11)
 
 Chicken Coop plays the original *Crosswalk Carnival*: bright G-major electro-swing

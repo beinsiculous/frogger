@@ -23,7 +23,7 @@ fn action_prompt(ctx: &GameContext, players: &InputSettings, key: &str) -> Strin
 }
 
 impl FroggerGame {
-    fn menu_style(&self) -> MenuStyle {
+    pub(crate) fn menu_style(&self) -> MenuStyle {
         MenuStyle::from_theme(&ChaosTheme::for_mode(self.chaos_mode))
     }
 
@@ -32,6 +32,7 @@ impl FroggerGame {
             GameState::TitleScreen { selection } => self.draw_title(ctx, *selection),
             GameState::ModeSelect { selection } => self.draw_mode_select(ctx, *selection),
             GameState::Achievements => self.draw_achievements(ctx),
+            GameState::Rotten => self.draw_rotten(ctx),
             _ => self.draw_gameplay(ctx),
         }
     }
@@ -47,6 +48,7 @@ impl FroggerGame {
             .map(|item| match item {
                 TitleItem::Single => strings.tr("title.single").to_string(),
                 TitleItem::Coop => strings.tr("title.coop").to_string(),
+                TitleItem::Rotten => strings.tr("title.rotten").to_string(),
                 TitleItem::Achievements => strings.tr("title.achievements").to_string(),
                 TitleItem::Settings => strings.tr("title.settings").to_string(),
                 TitleItem::Language => format!(
@@ -99,13 +101,16 @@ impl FroggerGame {
         let hint_mode = ChaosMode::ALL[selection as usize % ChaosMode::ALL.len()];
         let hint = ctx.strings.tr(mode_hint_key(hint_mode)).to_string();
 
-        let panel = chaos_panel(&title, ctx.window_size, ctx.touch.menu_scale());
+        let panel = chaos_panel(&title, self.chaos_menu_window(ctx), ctx.touch.menu_scale());
         let mut y = panel.begin(ctx.ui, &style);
         for (i, &mode) in ChaosMode::ALL.iter().enumerate() {
             let c = ChaosTheme::for_mode(mode).banner_color;
             y = panel.item_colored(ctx.ui, y, &labels[i], c, i as u8 == selection, &style);
         }
         panel.hint(ctx.ui, &hint, &style);
+        if self.mode == GameMode::RottenEgg {
+            self.draw_rotten_lobby(ctx);
+        }
     }
 
     fn draw_achievements(&self, ctx: &mut GameContext) {
@@ -192,18 +197,22 @@ impl FroggerGame {
         }
 
         if self.pause.is_active() {
-            let style = self.menu_style();
-            let text = |key: &str| ctx.strings.tr(key).to_string();
-            let title = text("pause.title");
-            let items = ["pause.resume", "pause.restart", "pause.quit_title", "pause.exit_game"].map(text);
-            let hint = text("pause.hint");
-            let labels = PauseMenuLabels {
-                title: &title,
-                items: items.each_ref().map(String::as_str),
-                hint: &hint,
-            };
-            self.pause.draw_labeled_with_settings(ctx, &style, &labels);
+            self.draw_pause(ctx);
         }
+    }
+
+    pub(crate) fn draw_pause(&self, ctx: &mut GameContext) {
+        let style = self.menu_style();
+        let text = |key: &str| ctx.strings.tr(key).to_string();
+        let title = text("pause.title");
+        let items = ["pause.resume", "pause.restart", "pause.quit_title", "pause.exit_game"].map(text);
+        let hint = text("pause.hint");
+        let labels = PauseMenuLabels {
+            title: &title,
+            items: items.each_ref().map(String::as_str),
+            hint: &hint,
+        };
+        self.pause.draw_labeled_with_settings(ctx, &style, &labels);
     }
 
     /// Top band: pooled score left, round + nests center. The nests rise into

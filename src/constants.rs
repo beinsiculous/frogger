@@ -289,6 +289,8 @@ pub(crate) const GRID_IMPULSE_HOME: (f32, f32) = (300.0, 110.0);
 // --- Soup splash (the particle a drowning or a sweeping leaves under its poof) ---
 /// The soup's sauce red, so a splash reads as the river rather than as water.
 pub(crate) const SPLASH_COLOR: Vec4 = Vec4::new(0.72, 0.19, 0.12, 1.0);
+/// A rotten egg's splat.
+pub(crate) const YOLK_COLOR: Vec4 = Vec4::new(0.85, 0.8, 0.25, 1.0);
 
 // --- the startup cards and the window icon ---------------------------------------
 // Synced from deion_assets like every sheet (`assets/sprites/sync.list`).

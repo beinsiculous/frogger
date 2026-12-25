@@ -48,6 +48,22 @@ LocaleFile(
         "touch.over_hint": "Menu for the harbor screen",
         "touch.back": "Tap to sail back",
 
+        // Rotten Egg
+        "title.rotten": "Stinkin' Egg (3-8)",
+        "rotten.join": "Mateys board from the party room. Player 2 here: press {p2_left} or {p2_right}.",
+        "rotten.join_touch": "Mateys board from the party room.",
+        "rotten.wait": "It takes three birds to set sail.",
+        "rotten.rule": "Last one aboard be a rotten egg, arr.",
+        "rotten.round": "VOYAGE {round}  -  BASKETS LEFT {baskets}  -  {seconds}",
+        "rotten.ready": "Find yer chicken! We sail in {seconds}",
+        "rotten.round_over": "Eggs: up and down change lanes, left and right roll. Foul their course!",
+        "rotten.closest": "Time be up and no basket claimed. The closest sails on.",
+        "rotten.wins": "PLAYER {n} WINS, ARR",
+        "rotten.nobody": "ALL HANDS BE ROTTEN",
+        "rotten.most": "Foulest Egg: {names} (hits: {hits})",
+        "rotten.no_hits": "Nary an egg struck home.",
+        "rotten.again": "{p1} to sail again",
+
         // Pause menu
         "pause.title": "ANCHORED",
         "pause.resume": "Weigh Anchor",

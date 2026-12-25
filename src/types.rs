@@ -10,6 +10,8 @@ pub(crate) enum GameState {
     Playing,
     /// Endless rounds: the only ending is every chicken running out of lives.
     GameOver,
+    /// Rotten Egg, from its first race to its result.
+    Rotten,
 }
 
 /// How many chickens cross. Co-op shares the board, nests, and score but
@@ -18,6 +20,8 @@ pub(crate) enum GameState {
 pub(crate) enum GameMode {
     SinglePlayer,
     TwoPlayerCoop,
+    /// Three to eight chickens, always one basket too few.
+    RottenEgg,
 }
 
 impl GameMode {
@@ -25,6 +29,7 @@ impl GameMode {
         match self {
             GameMode::SinglePlayer => 1,
             GameMode::TwoPlayerCoop => 2,
+            GameMode::RottenEgg => MAX_PARTY_SEATS,
         }
     }
 }
@@ -465,6 +470,10 @@ pub struct FroggerGame {
     pub(crate) title_art: Option<TitleArt>,
     /// The song, its moments and its counts, which run for the session.
     pub(crate) music: crate::music::Music,
+    /// Who is in for Rotten Egg, and its match while one is on.
+    pub(crate) rotten: crate::rotten::RottenMode,
+    /// The plain font, whose digits a badge can use in any language.
+    pub(crate) badge_font: Option<FontHandle>,
 }
 
 impl Default for FroggerGame {
@@ -496,6 +505,8 @@ impl Default for FroggerGame {
             settings_menu: SettingsMenu::new(crate::menu::settings_descriptor()),
             title_art: None,
             music: crate::music::Music::default(),
+            rotten: crate::rotten::RottenMode::default(),
+            badge_font: None,
         }
     }
 }
