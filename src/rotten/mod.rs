@@ -50,6 +50,13 @@ impl Default for RottenMode {
 }
 
 impl RottenMode {
+    /// Drop the match after the editor's Stop, and let the local partner go. The restore has
+    /// already taken the match's entities, so there is nothing to despawn.
+    pub(crate) fn forget_match(&mut self) {
+        self.playing = None;
+        self.seats.forget_local_partner();
+    }
+
     pub(crate) fn can_start(&self) -> bool {
         self.seats.count() >= ROTTEN_MIN_PLAYERS
     }

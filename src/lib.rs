@@ -167,6 +167,7 @@ impl Game for FroggerGame {
         if let Some(wardrobe) = &mut self.wardrobe {
             wardrobe.close(ctx);
         }
+        self.rotten.forget_match();
         self.board_maps.clear();
         self.nests = [None; 5];
         self.seated = [None; 5];
