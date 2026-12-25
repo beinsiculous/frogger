@@ -86,7 +86,11 @@ impl FroggerGame {
     /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass and
     /// the engine holds the backdrop still with the rest of the world.
     pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext) -> bool {
+        self.pause.offer_players(self.state != GameState::Rotten);
         let action = self.pause.update_with_settings(ctx);
+        if self.pause.take_players_request() {
+            self.open_players(ctx, engine_core::players_menu::Entry::Pause(self.human_seats()));
+        }
         ctx.time_scale = self.pause.time_scale();
         if self.pause.take_locale_changed() {
             crate::achievements::register_all(ctx.achievements, ctx.strings);

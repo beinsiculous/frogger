@@ -167,3 +167,20 @@ fn an_arriving_phone_is_told_what_it_is_or_how_it_ended() {
     party.winners = Some(vec![1]);
     assert!(role(&party, 1).contains("You win!"));
 }
+
+/// The outfits are for the one- and two-player modes: the pause menu has no row for them here, so
+/// its second row is Settings.
+#[test]
+fn a_pause_offers_no_outfits_and_everyone_keeps_the_plain_art() {
+    let mut harness = in_a_race(&[1, 2]);
+    let birds = harness.game().rotten.playing.as_ref().expect("a match is on").cast.chickens;
+    let plain = harness.game().sheets.plain_chickens.each_ref().map(|sheet| sheet.texture.id);
+    assert_ne!(plain[0], plain[1]);
+    let worn: Vec<u32> = birds.iter().flatten().map(|bird| harness.world().get::<Sprite>(*bird).expect("a chicken is drawn").texture_handle).collect();
+    assert_eq!(worn, [plain[0], plain[1], plain[0]]);
+    harness.tap(KeyCode::Escape);
+    harness.tap(KeyCode::ArrowDown);
+    harness.tap(KeyCode::Enter);
+    assert!(harness.game().pause.settings_open());
+    assert!(!harness.game().wardrobe.as_ref().expect("the outfits load").is_open());
+}

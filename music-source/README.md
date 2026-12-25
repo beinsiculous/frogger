@@ -13,20 +13,26 @@ keeps arbitrary asynchronous cues free of semitone/tritone clashes with the back
 Background track names are distinct from galop/squawk/fanfare/cadence/jam selectors.
 
 `crosswalk_carnival.evil` is editable in MIDI Evil. **compose.py replaces hand-edited
-project/patch sources when explicitly run.** Ten original patches cover filtered bass,
-square lead, clipped offbeat chords, kick/snare/hat, distinct triangle/sine hops,
-low saw death and pitched toms. Presets 56/72/57/58/47 retain every declared map
-instrument; the two unbound slots (58/47) have backing roles and must still load.
-Hop notes are short (70 ticks, ~58 ms) and quieter than the three-note home and
-four-note clear rewards (360/480 ticks). Death is a lower-register two-note chord.
-All six existing action names, source ownership and Loop/Off modes are unchanged,
-including clamped-hop requests. No new movement logic.
+project/patch sources when explicitly run.** Seven original synth patches (plus
+built-in `maxwell` kick and `chiptune` snare/hat drum-kit instruments) cover
+`nano-303`-style `offbeat_bass`, single-slave hard-sync `carnival_lead`, detuned
+`pulse30`/`saw_odd` `ska_chord`, `maxwell` `Reactor Kick`, `chiptune` `Snare 8b` /
+`HH-CL 8b`, `triangle`/`fm_crystal` `round_hop`, `Ring2` (`Sine3` x
+`SquareTriangle`) `tall_hop` with drive, `Ring` (`SquareTriangle` x `SawOdd`)
+`coop_crash`, and pitch-swept `carnival_tom`. Presets 56/72/57/58/47 retain every
+declared map instrument; the two unbound slots (58/47) have backing roles and must
+still load. Hop notes are short (70 ticks, ~58 ms) and quieter than the three-note
+home and four-note clear rewards (360/480 ticks). Death is a lower-register two-note
+chord. All six existing action names, source ownership and Loop/Off modes are
+unchanged, including clamped-hop requests. No new movement logic.
 
 `render.json` records seed base 11600 (instrument index added), 32000 Hz, velocity
-127, master gain 0.8 and 720-tick render gates. Exact-key nonlooping bank zones have
-50 ms release and 0.40 s longest-note budgets. Longest composed gate is 480 ticks
-(~0.394737 s); rendered notes last 20547 frames (~0.6421 s). No transposition or
-sample truncation. Five declared slots (<8), one layer/key (<6), bank below 4 MiB.
+127, master gain 0.8 and 720-tick render gates. Exact-key nonlooping pitched bank
+zones have 50 ms release and 0.40 s longest-note budgets (longest composed gate is
+480 ticks, ~0.394737 s; rendered pitched notes last 20547 frames, ~0.6421 s);
+percussion zones match each pad's natural length (`0.08/0.12`, `0.07/0.11`,
+`0.04/0.05`). No transposition or sample truncation. Five declared slots (<8),
+one layer/key (<6), 1,457,650-byte bank (`< 4 MiB`), 5,474-byte MIDI.
 
 ## Rebuild and install
 
@@ -103,5 +109,5 @@ No limiting/clipping/nonfinite/rejected/late/stale/silent triggers are acceptabl
 
 Runtime SHA-256 values recorded for this score revision (compare regenerated outputs before installation):
 
-- `assets/ai/music/ai_chicken_coop.mid`: `8fcd155c3cda0b9c58792a6b7b6e24d2f2b1133cc57964eaf5e9a22dc28629a0`
-- `assets/soundfonts/ai_chicken_coop.sf2`: `8b873bc98eb967ddd8668ec6f4508876a50cbc4f83af781166aaf7e49272778b`
+- `assets/ai/music/ai_chicken_coop.mid`: `07404ab560684d6cb785be7e4dada286d8b2f73d72c2ff379b025bb588c290a5`
+- `assets/soundfonts/ai_chicken_coop.sf2`: `e33d024e0b0a3ae5f33d8b9b159c2e965dcc806e1260c4cb56ece7e04a9a2ff5`

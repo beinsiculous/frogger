@@ -77,8 +77,10 @@ pub(crate) fn headless_sheet(spec: &SheetSpec) -> SpriteSheet {
 /// The sheets a test needs to drive a chicken, off their sidecars.
 pub(crate) fn headless_sheets() -> Sheets {
     Sheets {
-        chicken_round: headless_sheet(&CHICKEN_ROUND),
-        chicken_tall: headless_sheet(&CHICKEN_TALL),
+        chickens: [
+            headless_sheet(&CHICKEN_ROUND),
+            headless_sheet(&CHICKEN_TALL),
+        ],
         ..Sheets::default()
     }
 }
@@ -208,7 +210,7 @@ pub(crate) fn poll(
 pub(crate) fn drawn_at(harness: &GameHarness<FroggerGame>, label: &str) -> Vec2 {
     harness.ui_commands().iter().find_map(|command| match command {
         DrawCommand::Text { data, .. } if data.text.contains(label) => {
-            Some(data.position + Vec2::new(4.0, data.height / 2.0))
+            data.glyph_bounds().map(|bounds| bounds.center())
         }
         _ => None,
     }).unwrap_or_else(|| panic!("'{label}' was drawn"))

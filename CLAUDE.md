@@ -14,6 +14,29 @@ cargo test <test_name>        # run a single test
 
 The game depends on the `insiculous_2d` engine by relative path (`../../insiculous_2d`); both checkouts must sit side by side or nothing builds. Engine crates used: `engine_core` (always) and `editor_integration` (only behind the `editor` feature); `glam` and `log` are the only other dependencies, and the tests add the engine's `music_midi`. The `deion_assets` symlink at the repo root points to the shared art repo (`../deion_assets`) and assumes the same side-by-side layout — it is a **read-only reference**, never write through it.
 
+## Local players
+
+`wardrobe.rs` matches each bird with a body anchor and a life icon. Guests
+start round and speckled on P1, tall and barred on P2. Either seat can wear
+either outfit. Keep the live hop on the same frame, move its drawing offset with the build and leave
+`CHICKEN_HALF` fixed. A seated sprite takes its own copy at arrival and stays
+untouched until round clear. `player_labels.rs` draws names beside the lives
+and places numbers at the birds' feet to leave the next lane visible. Names
+and seat numbers keep the body font. The rest of the HUD uses the active
+locale. The bare speckled sheet and all life icons must load. If the barred
+base is missing, Players reports unavailable looks and both guests can
+still play as numbered speckled birds.
+
+The title menu allows changes to both seats. Pause allows outfit changes for
+local participants in the current mode, including a player waiting to restart.
+The engine filters out remote seats. Run the wardrobe update before handling game
+input and keep the pause clock stopped while editing. Names come from
+`Wardrobe::label`, which hides them while a Party Room shares the screen.
+Keep seat numbers visible even when names are hidden. The editor uses a
+temporary roster. Browser profiles live in `beinsiculous.games.chicken-coop.players`
+and native profiles in `chicken-coop.players.json`. Scores and achievements
+stay in the existing device slots.
+
 ## Architecture
 
 This is a single-crate game (`insiculous_frogger`) built on the in-house `insiculous_2d` ECS engine — game 6 of the 20 Games Challenge. `FroggerGame` (in `src/types.rs`) implements the engine's `Game` trait in `src/main.rs`: `init()` loads the font and the sheets and spawns the persistent background; achievements register in `register_achievements()`, which the engine calls before the window opens (`cargo run -- --achievements-manifest <path>` exports the list); everything match-scoped spawns fresh in `start_game()`. With `--features editor` the identical game runs inside the engine's scene editor via `editor_integration::run_game_with_editor`, and at `/playground/chicken-coop/` in the browser (the same feature, built by the engine's `build_wasm.sh --kind editor` and served from the site); no game code changes between the modes.
@@ -46,7 +69,7 @@ This is a single-crate game (`insiculous_frogger`) built on the in-house `insicu
 
 **Coordinate and scale conventions:**
 - World origin is screen center. The window is `WIN_W × WIN_H` = 720×768, **and the bare native game's window is not resizable** (`main.rs` sets `resizable = false` on the non-editor path only): the world never scales, so any other size would crop or float the board and the HUD alike — the web page scales the whole canvas instead, and the editor build keeps its resizable window because it needs room for its panels. The HUD is laid out from the board's origin (`hud.rs`), never from the window's edges: a 15×13 board of `TILE = 48` world-pixel tiles, plus a 72 px HUD `BAND` above (score, round/nests) and below (per-player timer bars and life icons).
-- **The HUD is anchored to the board, not the window** (`src/hud.rs`). Every element — the score, the round/nests line, the pause hint, the player labels, the timer bars and the chaos banner — is laid out in board space and translated by `hud::board_origin`, and a slot's width is `WIN_W` over the player count, never the window's width. A window that is not the board's size then crops the world the same way for the HUD as for the art; a bar laid out from the window's edges would stretch away from the life icons above it, which are world sprites and crop with the board.
+- **The HUD follows the board** (`src/hud.rs`). Every element — the score, the round/nests line, the pause hint, the player labels, the timer bars and the chaos banner — is laid out in board space and projected by `hud::Board` using the game camera, including editor pan and zoom, and a slot's width is `WIN_W` over the player count, never the window's width. A window that is not the board's size then crops the world the same way for the HUD as for the art; a bar laid out from the window's edges would stretch away from the life icons above it, which are world sprites and crop with the board.
 - `board::tile_center(col, row)` is the one mapping from board cells to world positions (row 0 = top, matching the Tilemap convention; the board is centered on the origin).
 - The renderer multiplies `Transform2D.scale` by `RENDER_UNIT = 80.0` to get pixel size — sprite scales are `cell / RENDER_UNIT` at spawn sites. With no physics there is no collider/sprite divergence to worry about; collision extents come straight from the measured constants (`CHICKEN_HALF`, `LaneDef::half_len()`).
 - Chicken `x` is continuous (platforms drift it off-grid); `row` is discrete. Only obstacle positions wrap.
@@ -73,12 +96,12 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 `beinsiculous.games.chicken-coop.*`, with the former `beinsiculous.games.frogger.*` keys read at boot.
 
 - **Art enters only through the sync.** `assets/sprites/sync.list` pins the `deion_assets` commit
-  and lists the seventeen sources; `python3 deion_assets/scripts/sync_sprites.py .` copies each PNG
+  and lists the synced sheets; `python3 deion_assets/scripts/sync_sprites.py .` copies each PNG
   and its `.sheet.ron` sidecar in, and `--check` hashes the copies against the pinned blobs. Never
   hand-copy or hand-edit a file there — fix the master in `deion_assets` and re-sync. The working
   set's `scripts/check-sprite-sync.sh` runs that check over every game and prints `pong OK`,
   `frogger OK`.
-- **The sheets block** in `src/constants.rs` names each sheet once as the engine's `SheetSpec` (from
+- **The sheets block** in `src/constants.rs` defines each reference sheet as the engine's `SheetSpec` (from
   the prelude — every re-skin shares the one type): its path, its cell, and the opaque box of the
   reference frame. Each box was **measured** from the synced PNG as the union over the frames the
   sheet's clips play, with the bottom-right corner one past the last opaque pixel. The cell drives
@@ -86,8 +109,8 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 
   | subject | cell | drawn | extent / anchor |
   |---|---|---|---|
-  | round chicken (P1) | 48×48 | 40×39, its mohawk two rows over | 29 px head-on, 38 beak to tail |
-  | tall chicken (P2) | 48×48 | 40×45 | 23 px head-on, 38 beak to tail |
+  | round chicken (speckled) | 48×48 | 40×39, its mohawk two rows over | 29 px head-on, 38 beak to tail |
+  | tall chicken (barred) | 48×48 | 40×45 | 23 px head-on, 38 beak to tail |
   | sushi / donut cart | 64×48 | 55×35 / 55×37 | half-length 27.5 |
   | hot dog cart | 96×48 | 87×35 | half-length 43.5 |
   | celery / baguette raft | 64×32 / 96×32 | 60×27 / 89×25 | two abutted: half-length 62 / 92.5 |
@@ -126,6 +149,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **An egg never kills.** It knocks a chicken back a row, and what the chicken lands on has its say a frame later.
 - A hop at the host's machine waits `HOST_HOP_DELAY_SECONDS` while a guest races, because guests see the board late.
 - **Who holds a seat comes from the engine's `PartySeats`.** Only the host's machine moves the lobby and the result screen; the classic modes and the title hear the first two seats (`CLASSIC_SEATS`).
+- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Players row: color and number tell eight apart.
 
 ## Music (Crosswalk Carnival, 2026-11)
 
@@ -181,10 +205,10 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- Website release bundles use game `/games/chicken-coop/v15/` and editor
-  `/playground/frogger/v9/`. The matching site content and bundles
-  are prepared in `insiculous_web`; its dev/main merges deploy staging/production.
-  Keep the current and previous versions on the site for deploy overlap and rollback; older releases live in Git history. The four-place checklists in
+- Build the playable game for `/games/chicken-coop/v16/`. The local editor
+  uses `/playground/frogger/v10/` for its changed asset set. Studio keeps
+  the published v9 editor and its original assets together until a separate
+  editor rollout. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 
 ## Work tracking

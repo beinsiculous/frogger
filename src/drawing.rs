@@ -28,6 +28,29 @@ impl FroggerGame {
     }
 
     pub(crate) fn draw_ui(&self, ctx: &mut GameContext) {
+        if let Some(players) = self.wardrobe.as_ref().filter(|players| players.is_open()) {
+            players.draw(ctx, crate::wardrobe::preview);
+        } else {
+            self.draw_current_screen(ctx);
+        }
+        #[cfg(not(feature = "editor"))]
+        {
+            use engine_core::players_menu::{route_page_tab, TabUse};
+            let controls = match self.state {
+                GameState::Playing | GameState::GameOver => {
+                    TabUse::Actions(&[PlayerId::P1, PlayerId::P2])
+                }
+                GameState::Rotten => TabUse::Actions(self.rotten.seats.local_players()),
+                GameState::ModeSelect { .. } if self.mode == GameMode::RottenEgg => {
+                    self.rotten.seats.lobby_tab_use(ctx.players)
+                }
+                _ => TabUse::Menu,
+            };
+            route_page_tab(ctx, &self.settings_menu, &self.pause, controls);
+        }
+    }
+
+    fn draw_current_screen(&self, ctx: &mut GameContext) {
         match &self.state {
             GameState::TitleScreen { selection } => self.draw_title(ctx, *selection),
             GameState::ModeSelect { selection } => self.draw_mode_select(ctx, *selection),
@@ -50,6 +73,7 @@ impl FroggerGame {
                 TitleItem::Coop => strings.tr("title.coop").to_string(),
                 TitleItem::Rotten => strings.tr("title.rotten").to_string(),
                 TitleItem::Achievements => strings.tr("title.achievements").to_string(),
+                TitleItem::Players => strings.tr("players.title").to_string(),
                 TitleItem::Settings => strings.tr("title.settings").to_string(),
                 TitleItem::Language => format!(
                     "{}: {}",
@@ -168,15 +192,18 @@ impl FroggerGame {
         let cx = ctx.window_size.x / 2.0;
         let cy = ctx.window_size.y / 2.0;
 
-        self.draw_hud(ctx);
-        self.draw_timer_bars(ctx);
+        let board = hud::Board::projected(&ctx.game_ui_camera());
+        self.draw_hud(ctx, board);
+        self.draw_timer_bars(ctx, board);
+        self.player_font.draw(ctx, |ctx| self.draw_players(ctx, board));
 
         let theme = ChaosTheme::for_mode(self.chaos_mode);
         if let Some(banner) = theme.banner_text {
             let color = Color::new(
                 theme.banner_color.x, theme.banner_color.y, theme.banner_color.z, theme.banner_color.w,
             );
-            ctx.ui.label_centered_styled(banner, hud::chaos_banner(ctx.window_size), color, 14.0);
+            ctx.ui
+                .label_centered_styled(banner, board.chaos_banner(), color, 14.0 * board.zoom);
         }
 
         if self.state == GameState::GameOver {
@@ -218,33 +245,43 @@ impl FroggerGame {
     /// Top band: pooled score left, round + nests center. The nests rise into
     /// this band, so its first text row is the only one clear of their roofs.
     /// The lives are world sprites now, down in the bottom band.
-    fn draw_hud(&self, ctx: &mut GameContext) {
+    fn draw_hud(&self, ctx: &mut GameContext, board: hud::Board) {
         let score_word = ctx.strings.tr("hud.score").to_string();
         let round_word = ctx.strings.tr("hud.round").to_string();
         let homes_word = ctx.strings.tr("hud.homes").to_string();
-        ctx.ui.label(
+        let color = ctx.ui.theme().text.color;
+        let size = ctx.ui.theme().text.font_size * board.zoom;
+        ctx.ui.label_styled(
             &format!("{score_word} {}", self.score),
-            hud::score(ctx.window_size),
+            board.score(),
+            color,
+            size,
         );
-        ctx.ui.label_centered(
+        ctx.ui.label_centered_styled(
             &format!(
                 "{round_word} {}  -  {homes_word} {}/5",
                 self.round,
                 self.homes.iter().filter(|&&h| h).count()
             ),
-            hud::round_line(ctx.window_size),
+            board.round_line(),
+            color,
+            size,
         );
         if self.state == GameState::Playing && !ctx.touch.is_shown() {
             let pause_hint = ctx.strings.tr("hud.pause_hint").to_string();
-            ctx.ui.label_styled(&pause_hint, hud::pause_hint(ctx.window_size),
-                Color::new(0.6, 0.6, 0.65, 1.0), 12.0);
+            ctx.ui.label_styled(
+                &pause_hint,
+                board.pause_hint(),
+                Color::new(0.6, 0.6, 0.65, 1.0),
+                12.0 * board.zoom,
+            );
         }
     }
 
     /// Bottom band: one attempt-timer bar per chicken (P1 left, P2 right),
     /// with that player's life icons riding above it. Every position comes
     /// from `hud`, so the bars stay on the board however the window is sized.
-    fn draw_timer_bars(&self, ctx: &mut GameContext) {
+    fn draw_timer_bars(&self, ctx: &mut GameContext, board: hud::Board) {
         let full = attempt_timer(self.chaos_mode);
         let count = self.chickens.len().max(1);
         let player_words = [
@@ -253,7 +290,7 @@ impl FroggerGame {
         ];
 
         for (i, chicken) in self.chickens.iter().enumerate() {
-            let bar = hud::timer_bar(ctx.window_size, i, count);
+            let bar = board.timer_bar(i, count);
             let frac = (chicken.timer / full).clamp(0.0, 1.0);
             let color = if chicken.retired {
                 Color::new(0.3, 0.3, 0.35, 1.0)
@@ -262,18 +299,24 @@ impl FroggerGame {
             } else {
                 Color::new(0.4, 0.95, 0.5, 1.0)
             };
-            ctx.ui.rect_border(bar, Color::new(0.5, 0.5, 0.55, 1.0), 1.0, 2.0);
+            ctx.ui.rect_border(
+                bar,
+                Color::new(0.5, 0.5, 0.55, 1.0),
+                board.zoom,
+                2.0 * board.zoom,
+            );
             if !chicken.retired && frac > 0.0 {
+                let inner = bar.expand(-2.0 * board.zoom);
                 ctx.ui.rect(
-                    Rect::new(bar.x + 2.0, bar.y + 2.0, (bar.width - 4.0) * frac, bar.height - 4.0),
+                    Rect::new(inner.x, inner.y, inner.width * frac, inner.height),
                     color,
                 );
             }
             ctx.ui.label_styled(
                 &player_words[i.min(1)],
-                hud::timer_label(ctx.window_size, i, count),
+                board.timer_label(i, count),
                 Color::new(0.7, 0.7, 0.75, 1.0),
-                12.0,
+                12.0 * board.zoom,
             );
         }
     }

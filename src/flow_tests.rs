@@ -278,3 +278,5 @@ fn a_partner_waiting_to_respawn_stands_up_when_the_beat_ends() {
         partner.x
     );
 }
+
+mod wardrobe;

@@ -10,9 +10,14 @@
 # check_no_ai_assets.sh gate must still find them until Jesse's cleanup pass
 # turns them into hand-cleaned masters under deion_assets/topdown/.
 #
-# deion_assets e1d0a0adacdd5c3427e2f713976e7a8f52eca5cb
-ai/topdown/chicken_round/ai_chicken_round.png
-ai/topdown/chicken_tall/ai_chicken_tall.png
+# deion_assets 885d2dd20abcab3c762b81d0ccb473438291c5b7
+ai/topdown/chicken_speckle/ai_chicken_speckle.png
+ai/topdown/chicken_speckle_chef/ai_chicken_speckle_chef.png
+ai/topdown/chicken_speckle_shell/ai_chicken_speckle_shell.png
+ai/topdown/chicken_barred/ai_chicken_barred.png
+ai/topdown/chicken_barred_chef/ai_chicken_barred_chef.png
+ai/topdown/chicken_barred_shell/ai_chicken_barred_shell.png
+ai/topdown/props/coop_outfits/ai_coop_outfits_32x32.png
 ai/topdown/props/sushi_cart/ai_sushi_cart_64x48.png
 ai/topdown/props/donut_cart/ai_donut_cart_64x48.png
 ai/topdown/props/hot_dog_cart/ai_hot_dog_cart_96x48.png
@@ -23,7 +28,6 @@ ai/topdown/props/snapping_bun/ai_snapping_bun_64x48.png
 ai/topdown/props/breadbox_nest/ai_breadbox_nest_96x80.png
 ai/topdown/props/coop_arrival_burst/ai_coop_arrival_burst_64x64.png
 ai/topdown/props/coop_feather_poof/ai_coop_feather_poof_64x64.png
-ai/topdown/props/coop_life_icon/ai_coop_life_icon_32x32.png
 ai/topdown/tiles/conveyor_belt/ai_conveyor_belt_48x48.png
 ai/topdown/tiles/tomato_soup/ai_tomato_soup_48x48.png
 ai/topdown/tiles/coop_floor/ai_coop_floor_48x48.png

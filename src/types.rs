@@ -80,9 +80,6 @@ pub(crate) const NEST_OCCUPIED: &str = "occupied";
 pub(crate) const POOF_CLIP: &str = "poof";
 pub(crate) const CELEBRATE_CLIP: &str = "celebrate";
 
-pub(crate) const LIFE_ICON_ROUND: &str = "round";
-pub(crate) const LIFE_ICON_TALL: &str = "tall";
-
 pub(crate) const SOUP_CLIP: &str = "idle";
 pub(crate) const BELT_CLIP: &str = "run";
 pub(crate) const WALL_CLIP: &str = "idle";
@@ -337,8 +334,9 @@ impl DeathCause {
 /// hand-authored and none is loaded from anywhere else.
 pub(crate) struct Sheets {
     pub(crate) white: u32,
-    pub(crate) chicken_round: SpriteSheet,
-    pub(crate) chicken_tall: SpriteSheet,
+    pub(crate) chickens: [SpriteSheet; 2],
+    /// The two birds as drawn, whatever the players wear: Rotten Egg's.
+    pub(crate) plain_chickens: [SpriteSheet; 2],
     pub(crate) sushi_cart: SpriteSheet,
     pub(crate) donut_cart: SpriteSheet,
     pub(crate) hot_dog_cart: SpriteSheet,
@@ -368,33 +366,14 @@ impl Sheets {
             LaneSprite::Cracker => &self.cracker,
         }
     }
-
-    /// The sheet a player's chicken draws from: P1 the round one, P2 the tall.
-    pub(crate) fn player(&self, index: usize) -> &SpriteSheet {
-        if index == 0 {
-            &self.chicken_round
-        } else {
-            &self.chicken_tall
-        }
-    }
-
-    /// The sheet a player's life icon draws from — the same head, off the
-    /// icon sheet rather than the character's.
-    pub(crate) fn life_icon_clip(index: usize) -> &'static str {
-        if index == 0 {
-            LIFE_ICON_ROUND
-        } else {
-            LIFE_ICON_TALL
-        }
-    }
 }
 
 impl Default for Sheets {
     fn default() -> Self {
         Self {
             white: 0,
-            chicken_round: SpriteSheet::placeholder(),
-            chicken_tall: SpriteSheet::placeholder(),
+            chickens: std::array::from_fn(|_| SpriteSheet::placeholder()),
+            plain_chickens: std::array::from_fn(|_| SpriteSheet::placeholder()),
             sushi_cart: SpriteSheet::placeholder(),
             donut_cart: SpriteSheet::placeholder(),
             hot_dog_cart: SpriteSheet::placeholder(),
@@ -463,6 +442,8 @@ pub struct FroggerGame {
 
     /// Shared pause menu; only Playing is pausable (see the pause gate).
     pub(crate) pause: PauseMenu,
+    pub(crate) player_font: engine_core::players_menu::names::PlayerFont,
+    pub(crate) wardrobe: Option<engine_core::players_menu::Wardrobe<SpriteSheet>>,
     /// The Settings menu the pause menu also carries, opened from the title screen.
     pub(crate) settings_menu: SettingsMenu,
     /// The title screen's art, loaded in `init`; `None` when it did not load, and the
@@ -472,8 +453,6 @@ pub struct FroggerGame {
     pub(crate) music: crate::music::Music,
     /// Who is in for Rotten Egg, and its match while one is on.
     pub(crate) rotten: crate::rotten::RottenMode,
-    /// The plain font, whose digits a badge can use in any language.
-    pub(crate) badge_font: Option<FontHandle>,
 }
 
 impl Default for FroggerGame {
@@ -501,12 +480,13 @@ impl Default for FroggerGame {
             deaths_this_round: 0,
             fills_this_round: [0; 2],
             total_homes: 0,
-            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()),
+            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()).with_players(),
+            wardrobe: None,
+            player_font: Default::default(),
             settings_menu: SettingsMenu::new(crate::menu::settings_descriptor()),
             title_art: None,
             music: crate::music::Music::default(),
             rotten: crate::rotten::RottenMode::default(),
-            badge_font: None,
         }
     }
 }
