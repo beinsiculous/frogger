@@ -279,4 +279,59 @@ fn a_partner_waiting_to_respawn_stands_up_when_the_beat_ends() {
     );
 }
 
+#[cfg(feature = "editor")]
+#[test]
+fn editor_stop_then_play_runs_two_clean_coop_cycles() {
+    use editor_integration::EditorGame;
+    use engine_core::test_support::GameHarness;
+
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let config = crate::game_config(assets.to_str().expect("the asset path is UTF-8"));
+    let prefs = std::env::temp_dir().join("insiculous_frogger_editor_stop_play_test.json");
+    let editor = EditorGame::new(FroggerGame::default()).with_prefs_path(prefs);
+    let mut harness = GameHarness::new(editor, config);
+    harness.step(FRAME, &[]);
+
+    let tap = |harness: &mut GameHarness<EditorGame<FroggerGame>>, key: KeyCode| {
+        harness.step(FRAME, &[InputEvent::KeyPressed(key)]);
+        harness.step(FRAME, &[InputEvent::KeyReleased(key)]);
+    };
+
+    for cycle in 1..=2 {
+        tap(&mut harness, KeyCode::F5);
+        harness.steps(2, FRAME);
+        assert_eq!(harness.game().inner().state, GameState::TitleScreen { selection: 0 }, "cycle {cycle}");
+        tap(&mut harness, KeyCode::ArrowDown);
+        tap(&mut harness, KeyCode::Enter);
+        tap(&mut harness, KeyCode::Enter);
+        harness.steps(4, FRAME);
+        assert_eq!(harness.game().inner().state, GameState::Playing, "cycle {cycle} entered match");
+        assert_eq!(harness.game().inner().chickens.len(), 2, "cycle {cycle} spawned two chickens");
+        for chicken in &harness.game().inner().chickens {
+            let entity = chicken.entity.expect("live chicken");
+            assert!(harness.world().validate_entity(&entity).is_ok());
+        }
+
+        harness.step(
+            FRAME,
+            &[
+                InputEvent::KeyPressed(KeyCode::ControlLeft),
+                InputEvent::KeyPressed(KeyCode::ShiftLeft),
+            ],
+        );
+        harness.step(FRAME, &[InputEvent::KeyPressed(KeyCode::KeyP)]);
+        harness.step(
+            FRAME,
+            &[
+                InputEvent::KeyReleased(KeyCode::KeyP),
+                InputEvent::KeyReleased(KeyCode::ShiftLeft),
+                InputEvent::KeyReleased(KeyCode::ControlLeft),
+            ],
+        );
+        harness.step(FRAME, &[]);
+        assert_eq!(harness.game().inner().state, GameState::TitleScreen { selection: 0 });
+        assert!(harness.game().inner().chickens.is_empty());
+    }
+}
+
 mod wardrobe;

@@ -73,3 +73,34 @@ fn a_match_starts_steers_pauses_resumes_and_restarts_by_touch_alone() {
     };
     GameHarness::play_a_match_by_touch(title_harness, &walk);
 }
+
+#[test]
+fn portrait_phone_score_and_round_stay_at_least_twelve_css_px_above_the_nests() {
+    use engine_core::test_support::DrawCommand;
+
+    let mut run = crate::test_support::harness(GameMode::SinglePlayer, ChaosMode::Normal);
+    run.use_phone(PhoneScreen::Portrait);
+    run.steps(2, FRAME);
+    let (scale, view) = run.context(|_, ctx| (ctx.touch.menu_scale(), ctx.game_ui_bounds()));
+    for needle in ["SCORE", "ROUND"] {
+        let label = run
+            .ui_commands()
+            .iter()
+            .find_map(|command| match command {
+                DrawCommand::Text { data, .. } if data.text.contains(needle) => Some(data),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing {needle}"));
+        assert!(
+            label.height / scale >= 12.0,
+            "{needle} is {} CSS px",
+            label.height / scale
+        );
+        let bounds = label.glyph_bounds().expect("HUD glyphs");
+        assert!(bounds.left() >= view.left() && bounds.right() <= view.right());
+        assert!(
+            bounds.top() >= view.top() && bounds.bottom() <= view.top() + crate::constants::BAND,
+            "{needle} stays inside the top band: {bounds:?}"
+        );
+    }
+}

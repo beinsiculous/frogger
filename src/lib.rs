@@ -65,6 +65,7 @@ pub fn game_config(asset_base: &str) -> GameConfig {
         // The art is 1x with nearest filtering, so snapping every sprite's
         // origin to a whole device pixel is what keeps it crisp.
         .with_pixel_snap(true)
+        .with_min_playfield_size()
         .with_startup_splashes(STARTUP_CARDS)
         .with_window_icon(WINDOW_ICON)
         .with_asset_base_path(asset_base)
@@ -158,5 +159,31 @@ impl Game for FroggerGame {
         }
 
         self.draw_ui(ctx);
+    }
+
+    fn on_play_stopped(&mut self, ctx: &mut GameContext) {
+        self.pause.close();
+        self.settings_menu.close();
+        if let Some(wardrobe) = &mut self.wardrobe {
+            wardrobe.close(ctx);
+        }
+        self.board_maps.clear();
+        self.nests = [None; 5];
+        self.seated = [None; 5];
+        self.bun = None;
+        self.life_icons.clear();
+        self.transient_visuals.clear();
+        self.backdrop = None;
+        self.lanes.clear();
+        self.chickens.clear();
+        self.homes = [false; 5];
+        self.score = 0;
+        self.round = 1;
+        self.play_time = 0.0;
+        self.round_clear_in = None;
+        self.deaths_this_round = 0;
+        self.fills_this_round = [0; 2];
+        self.total_homes = 0;
+        self.state = GameState::TitleScreen { selection: 0 };
     }
 }

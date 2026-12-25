@@ -202,8 +202,9 @@ impl FroggerGame {
             let color = Color::new(
                 theme.banner_color.x, theme.banner_color.y, theme.banner_color.z, theme.banner_color.w,
             );
+            let banner_size = ctx.touch.hud_font_size(14.0, 12.0) * board.zoom;
             ctx.ui
-                .label_centered_styled(banner, board.chaos_banner(), color, 14.0 * board.zoom);
+                .label_centered_styled(banner, board.chaos_banner(), color, banner_size);
         }
 
         if self.state == GameState::GameOver {
@@ -250,10 +251,12 @@ impl FroggerGame {
         let round_word = ctx.strings.tr("hud.round").to_string();
         let homes_word = ctx.strings.tr("hud.homes").to_string();
         let color = ctx.ui.theme().text.color;
-        let size = ctx.ui.theme().text.font_size * board.zoom;
+        let base_size = ctx.ui.theme().text.font_size;
+        let size = ctx.touch.hud_font_size(base_size, 12.0) * board.zoom;
+        let baseline_drop = ((size - base_size * board.zoom) * 0.7).max(0.0);
         ctx.ui.label_styled(
             &format!("{score_word} {}", self.score),
-            board.score(),
+            board.score() + Vec2::new(0.0, baseline_drop),
             color,
             size,
         );
@@ -263,7 +266,7 @@ impl FroggerGame {
                 self.round,
                 self.homes.iter().filter(|&&h| h).count()
             ),
-            board.round_line(),
+            board.round_line() + Vec2::new(0.0, baseline_drop),
             color,
             size,
         );
