@@ -2,21 +2,43 @@
   "name": "carnival_lead",
   "sample_rate": 32000,
   "seed": 11601,
-  "gain": 0.18,
+  "gain": 0.2,
   "duration_seconds": 1.0,
   "pitch_tracking": true,
+  "envelope": {
+    "attack_seconds": 0.002,
+    "decay_seconds": 0.17,
+    "sustain_level": 0.15,
+    "release_seconds": 0.05
+  },
+  "oscillator_mode": "sync",
   "oscillators": [
     {
-      "waveform": "square",
+      "waveform": "saw",
       "start_frequency_hz": 440.0,
       "end_frequency_hz": 440.0,
-      "amplitude": 1.0
+      "amplitude": 0.86,
+      "detune_cents": 4.0
     }
   ],
-  "envelope": {
-    "attack_seconds": 0.001,
-    "decay_seconds": 0.16,
-    "sustain_level": 0.0,
-    "release_seconds": 0.05
+  "sync": {
+    "ratio": 1.95,
+    "modulation_octaves": true,
+    "dc_block_hz": 15.0
+  },
+  "filter": {
+    "mode": "low_pass",
+    "cutoff_hz": 2600.0,
+    "envelope_amount": 1.25,
+    "resonance": 0.34,
+    "stages": 2,
+    "key_tracking": true,
+    "key_tracking_ratio": 0.55
+  },
+  "lfo": {
+    "rate_hz": 6.0,
+    "destination": "pitch",
+    "waveform": "sine",
+    "depth_cents": 15.0
   }
 }

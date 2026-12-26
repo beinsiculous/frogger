@@ -136,8 +136,7 @@ impl Music {
     }
 }
 
-/// The binding chicken `index`'s hop plays on the shared galop: the round chicken's triangle,
-/// the tall one's harmonic sine.
+/// The triangle and harmonic sine identify the seats through outfit changes.
 fn hop_binding(index: usize) -> &'static str {
     if index == 0 { HOP_BINDING } else { HOP_TWO_BINDING }
 }

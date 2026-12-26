@@ -4,7 +4,7 @@
 
 use engine_core::prelude::*;
 
-use crate::constants::SPLASH_COLOR;
+use crate::constants::{SPLASH_COLOR, YOLK_COLOR};
 
 /// Small dust puff under every hop.
 pub(crate) fn hop_puff(theme: &ChaosTheme, tex: u32) -> ParticleConfig {
@@ -35,5 +35,20 @@ pub(crate) fn soup_splash(theme: &ChaosTheme, tex: u32) -> ParticleConfig {
         .with_scale(6.0, 0.5)
         .with_drag(2.0)
         .with_emissive(2.2)
+        .with_texture(tex)
+}
+
+/// An egg bursting on a chicken.
+pub(crate) fn egg_splat(theme: &ChaosTheme, tex: u32) -> ParticleConfig {
+    let color = YOLK_COLOR;
+    let count = (24.0 * theme.particle_count_mult).round() as usize;
+    ParticleConfig::burst(count)
+        .with_lifetime(0.2, 0.6)
+        .with_speed(60.0, 240.0)
+        .with_direction(Vec2::Y, std::f32::consts::PI)
+        .with_color(color, Vec4::new(color.x, color.y, color.z, 0.0))
+        .with_scale(6.0, 0.5)
+        .with_drag(2.4)
+        .with_emissive(1.6)
         .with_texture(tex)
 }

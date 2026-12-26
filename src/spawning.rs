@@ -20,6 +20,7 @@ use crate::gameplay::pose_chicken;
 use crate::gameplay::poses::{bun_pose, pose_lane_crackers, write_pose, Pose};
 use crate::gameplay::rules::{bun_nest, initial_lane_positions};
 use crate::types::*;
+use crate::wardrobe::plumage;
 
 /// The components every animated art entity carries: the sheet's first cell as
 /// its sprite, the sheet's clips as its animation, and the anchor offset that
@@ -66,8 +67,12 @@ pub(crate) fn nest_machine() -> ClipStateMachine {
 /// Spawn one player's chicken, resting in its start facing's idle. Position is
 /// set by the flow when a life starts.
 pub(crate) fn spawn_player(world: &mut World, sheets: &Sheets, index: usize) -> EntityId {
-    let spec = player_spec(index);
-    let sheet = sheets.player(index);
+    spawn_chicken(world, &sheets.chickens[index], index)
+}
+
+/// A chicken drawn from `sheet`, in player `index`'s place.
+pub(crate) fn spawn_chicken(world: &mut World, sheet: &SpriteSheet, index: usize) -> EntityId {
+    let spec = &plumage(sheet).spec;
     let (sprite, animation) = art_components(sheet, spec, PLAYER_DEPTH);
     world
         .spawn()
@@ -77,16 +82,6 @@ pub(crate) fn spawn_player(world: &mut World, sheets: &Sheets, index: usize) -> 
         .with(animation)
         .with(player_machine())
         .id()
-}
-
-/// The measured sheet one player's chicken draws from: P1 the round chicken,
-/// P2 the tall one.
-pub(crate) fn player_spec(index: usize) -> &'static SheetSpec {
-    if index == 0 {
-        &CHICKEN_ROUND
-    } else {
-        &CHICKEN_TALL
-    }
 }
 
 /// Spawn one lane's segments at their evenly-spaced torus positions, each as
@@ -175,27 +170,32 @@ fn spawn_lane_sprite(
 
 /// The five nests, standing on the home row from the first frame of a match.
 pub(crate) fn spawn_nests(world: &mut World, sheets: &Sheets) -> [Option<EntityId>; 5] {
-    std::array::from_fn(|slot| {
-        let spec = &NEST;
-        let (sprite, animation) = art_components(&sheets.nest, spec, NEST_DEPTH);
-        Some(
-            world
-                .spawn()
-                .with(Name::new(format!("Nest {slot}")))
-                .with(Transform2D::from_parts(nest_center(slot), 0.0, spec.scale()))
-                .with(sprite)
-                .with(animation)
-                .with(nest_machine())
-                .id(),
-        )
-    })
+    std::array::from_fn(|slot| Some(spawn_nest(world, sheets, &format!("Nest {slot}"), nest_center(slot))))
+}
+
+/// One empty nest at `center`.
+pub(crate) fn spawn_nest(world: &mut World, sheets: &Sheets, name: &str, center: Vec2) -> EntityId {
+    let (sprite, animation) = art_components(&sheets.nest, &NEST, NEST_DEPTH);
+    world
+        .spawn()
+        .with(Name::new(name))
+        .with(Transform2D::from_parts(center, 0.0, NEST.scale()))
+        .with(sprite)
+        .with(animation)
+        .with(nest_machine())
+        .id()
 }
 
 /// A nest's world position: centred on its home column, with its canvas's
 /// bottom edge on the home row's bottom edge, so the drawn nest rises into the
 /// top band over the wall.
 pub(crate) fn nest_center(slot: usize) -> Vec2 {
-    Vec2::new(tile_center(HOME_COLS[slot], HOME_ROW).x, NEST_Y)
+    nest_center_at(HOME_COLS[slot])
+}
+
+/// The same for a nest on any column.
+pub(crate) fn nest_center_at(col: u32) -> Vec2 {
+    Vec2::new(tile_center(col, HOME_ROW).x, NEST_Y)
 }
 
 /// The chicken seated in nest `slot` — the arriving player's own chicken,
@@ -206,8 +206,8 @@ pub(crate) fn spawn_seated(
     player: usize,
     slot: usize,
 ) -> EntityId {
-    let spec = player_spec(player);
-    let sheet = sheets.player(player);
+    let sheet = &sheets.chickens[player];
+    let spec = &plumage(sheet).spec;
     let (sprite, mut animation) = art_components(sheet, spec, SEATED_DEPTH);
     // The one clip a seated chicken ever shows; with no machine of its own it
     // simply loops, as it would on the board.
@@ -229,7 +229,12 @@ pub(crate) fn spawn_seated(
 /// composition (no chicken pixels live in the prop), and the sprite's cell
 /// centre lands on the canvas's straw anchor.
 pub(crate) fn composition_position(slot: usize, spec: &SheetSpec) -> Vec2 {
-    let canvas_top_left = nest_center(slot)
+    composition_at(nest_center(slot), spec)
+}
+
+/// The same for a nest standing at `nest`.
+pub(crate) fn composition_at(nest: Vec2, spec: &SheetSpec) -> Vec2 {
+    let canvas_top_left = nest
         + NEST.sprite_offset()
         + Vec2::new(-NEST.cell.x / 2.0, NEST.cell.y / 2.0);
     // The anchor names a point on that canvas — and canvas y grows downward,
@@ -315,8 +320,7 @@ pub(crate) fn place_on_start_tile(world: &mut World, entity: EntityId, start_col
     pose_chicken(world, entity, Facing::START, false);
 }
 
-/// One icon per life, per player, in the bottom band — `round` for P1 and
-/// `tall` for P2. Hidden as lives run out, so the row is the count.
+/// Use the equipped bird's head for each life in the bottom band.
 pub(crate) fn spawn_life_icons(
     world: &mut World,
     sheets: &Sheets,
@@ -327,7 +331,7 @@ pub(crate) fn spawn_life_icons(
         for life in 0..STARTING_LIVES as usize {
             let spec = &LIFE_ICON;
             let (sprite, mut animation) = art_components(&sheets.life_icon, spec, LIFE_ICON_DEPTH);
-            let _ = animation.play(Sheets::life_icon_clip(player));
+            let _ = animation.play(plumage(&sheets.chickens[player]).icon);
             icons.push(
                 world
                     .spawn()
@@ -346,13 +350,14 @@ pub(crate) fn spawn_life_icons(
     icons
 }
 
-/// Where life `life` of `player` sits: the row centred over that player's
-/// band slot, one life per pitch.
+/// Center the solo row. In co-op leave the right half of each slot for a name.
 pub(crate) fn life_icon_position(mode: GameMode, player: usize, life: usize) -> Vec2 {
     let slot_width = WIN_W / mode.player_count() as f32;
-    let slot_center = -WIN_W / 2.0 + slot_width * (player as f32 + 0.5);
-    let first = -(STARTING_LIVES as f32 - 1.0) / 2.0;
-    Vec2::new(slot_center + (life as f32 + first) * LIFE_ICON_PITCH, LIFE_ICON_Y)
+    let first = match mode {
+        GameMode::SinglePlayer => -(STARTING_LIVES as f32 - 1.0) * LIFE_ICON_PITCH / 2.0,
+        GameMode::TwoPlayerCoop | GameMode::RottenEgg => -WIN_W / 2.0 + slot_width * player as f32 + TIMER_BAR_MARGIN,
+    };
+    Vec2::new(first + life as f32 * LIFE_ICON_PITCH, LIFE_ICON_Y)
 }
 
 /// The board: one `Tilemap` per sheet, all anchored at the center of tile
@@ -493,11 +498,11 @@ mod tests {
     #[test]
     fn test_a_seated_chicken_lands_on_its_nest_straw() {
         let mut world = World::new();
-        let sheets = Sheets::default();
+        let sheets = crate::test_support::headless_sheets();
         // The composition anchor is a point on the nest's canvas: a sprite's
         // cell centre lands on it, whichever sheet it comes from.
         for player in 0..2 {
-            let spec = player_spec(player);
+            let spec = &plumage(&sheets.chickens[player]).spec;
             let seated = spawn_seated(&mut world, &sheets, player, 0);
             let position = world.get::<Transform2D>(seated).unwrap().position;
             let cell_center = position + spec.sprite_offset();
@@ -514,14 +519,14 @@ mod tests {
     fn test_the_chicken_composition_anchor_is_the_one_the_nest_names() {
         // The section's anchor, in the nest canvas's own coordinates: the
         // chicken's 48 px cell has its top-left at (24, 22).
-        let chicken = player_spec(0);
+        let chicken = &CHICKEN_ROUND;
         let top_left =
             NEST_COMPOSITION_ANCHOR - Vec2::new(chicken.cell.x / 2.0, chicken.cell.y / 2.0);
         assert_eq!(top_left, Vec2::new(24.0, 22.0));
     }
 
     #[test]
-    fn test_the_life_icon_row_is_centred_over_each_players_slot() {
+    fn test_the_life_icon_row_stays_over_its_players_slot() {
         let solo = GameMode::SinglePlayer;
         let row: Vec<f32> = (0..STARTING_LIVES as usize)
             .map(|life| life_icon_position(solo, 0, life).x)

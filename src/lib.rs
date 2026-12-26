@@ -26,12 +26,17 @@ mod menu;
 mod music;
 #[cfg(test)]
 mod music_tests;
+mod rotten;
 mod spawning;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod touch_tests;
 mod types;
+mod wardrobe;
+mod player_labels;
 
 #[cfg(target_arch = "wasm32")]
 mod web_entry;
@@ -60,9 +65,14 @@ pub fn game_config(asset_base: &str) -> GameConfig {
         // The art is 1x with nearest filtering, so snapping every sprite's
         // origin to a whole device pixel is what keeps it crisp.
         .with_pixel_snap(true)
+        .with_min_playfield_size()
         .with_startup_splashes(STARTUP_CARDS)
         .with_window_icon(WINDOW_ICON)
         .with_asset_base_path(asset_base)
+        .with_touch_controls(
+            TouchControls::new(TouchLayout::DpadAction)
+                .with_button(GameAction::Action1, "Start"),
+        )
 }
 
 /// Load one synced sheet by the path its spec names. Fail-loud: the sheets
@@ -87,6 +97,7 @@ impl Game for FroggerGame {
         let font_path = std::path::Path::new(ctx.assets.base_path()).join("fonts/font.ttf");
         if let Ok(font) = ctx.ui.load_font_file(&font_path.to_string_lossy()) {
             ctx.ui.set_default_font(font);
+            self.player_font = engine_core::players_menu::names::PlayerFont::capture(ctx.ui);
         }
 
         let tex = ctx.assets.create_solid_color(1, 1, [255, 255, 255, 255]).unwrap();
@@ -96,8 +107,12 @@ impl Game for FroggerGame {
         // Every sheet's path, cell and measured bounds is in `constants.rs`'s
         // sheets block; each PNG and its `.sheet.ron` sidecar is a synced copy
         // under `assets/sprites/`.
-        self.sheets.chicken_round = load_sheet(ctx.assets, &CHICKEN_ROUND);
-        self.sheets.chicken_tall = load_sheet(ctx.assets, &CHICKEN_TALL);
+        let fallback = load_sheet(ctx.assets, &CHICKEN_ROUND);
+        self.wardrobe = Some(wardrobe::load(ctx, &fallback));
+        // The second bird is optional on the web, as every outfit is.
+        let second = ctx.assets.load_sprite_sheet(CHICKEN_TALL.path).unwrap_or_else(|_| fallback.clone());
+        self.sheets.plain_chickens = [fallback.clone(), second];
+        self.sheets.chickens = [fallback.clone(), fallback];
         self.sheets.sushi_cart = load_sheet(ctx.assets, &SUSHI_CART);
         self.sheets.donut_cart = load_sheet(ctx.assets, &DONUT_CART);
         self.sheets.hot_dog_cart = load_sheet(ctx.assets, &HOT_DOG_CART);
@@ -128,13 +143,48 @@ impl Game for FroggerGame {
 
     fn update(&mut self, ctx: &mut GameContext) {
         self.music.update(ctx);
+        if self.update_players(ctx) {
+            if self.pause.is_active() {
+                ctx.time_scale = self.pause.time_scale();
+            }
+            self.draw_ui(ctx);
+            return;
+        }
         match self.state.clone() {
             GameState::TitleScreen { selection } => self.update_title_input(ctx, selection),
             GameState::ModeSelect { selection } => self.update_mode_select_input(ctx, selection),
             GameState::Achievements => self.update_achievements_input(ctx),
+            GameState::Rotten => self.update_rotten(ctx),
             _ => self.update_gameplay(ctx),
         }
 
         self.draw_ui(ctx);
+    }
+
+    fn on_play_stopped(&mut self, ctx: &mut GameContext) {
+        self.pause.close();
+        self.settings_menu.close();
+        if let Some(wardrobe) = &mut self.wardrobe {
+            wardrobe.close(ctx);
+        }
+        self.rotten.forget_match();
+        self.board_maps.clear();
+        self.nests = [None; 5];
+        self.seated = [None; 5];
+        self.bun = None;
+        self.life_icons.clear();
+        self.transient_visuals.clear();
+        self.backdrop = None;
+        self.lanes.clear();
+        self.chickens.clear();
+        self.homes = [false; 5];
+        self.score = 0;
+        self.round = 1;
+        self.play_time = 0.0;
+        self.round_clear_in = None;
+        self.deaths_this_round = 0;
+        self.fills_this_round = [0; 2];
+        self.total_homes = 0;
+        self.state = GameState::TitleScreen { selection: 0 };
     }
 }

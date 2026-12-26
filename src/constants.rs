@@ -44,21 +44,21 @@ pub(crate) const ROUND_SPEED_MULT_MAX: f32 = 2.0;
 // one past the last opaque pixel.
 
 const CHICKEN_CELL: Vec2 = Vec2::new(48.0, 48.0);
-/// The round chicken (P1): 40 x 39 px of body in its cell — 29 wide head-on,
+/// The round chicken: 40 x 39 px of body in its cell — 29 wide head-on,
 /// 38 beak to tail. The box is the bird's, not the mohawk's: the spikes stand
 /// two rows above it at the top of a north or sideways jump, and a box grown
 /// to hold them would draw the whole bird a pixel lower on its tile.
 const CHICKEN_ROUND_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 3.0), Vec2::new(44.0, 42.0));
-/// The tall chicken (P2): 40 x 45 px — 23 wide head-on, 38 beak to tail.
+/// The tall chicken: 40 x 45 px — 23 wide head-on, 38 beak to tail.
 const CHICKEN_TALL_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 1.0), Vec2::new(44.0, 46.0));
 
 pub(crate) const CHICKEN_ROUND: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_round.png",
+    path: "sprites/ai_chicken_speckle.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_ROUND_BOUNDS,
 };
 pub(crate) const CHICKEN_TALL: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_tall.png",
+    path: "sprites/ai_chicken_barred.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_TALL_BOUNDS,
 };
@@ -128,7 +128,7 @@ pub(crate) const FEATHER_POOF: SheetSpec = SheetSpec {
 };
 /// One chicken's head, drawn in the band once per life.
 pub(crate) const LIFE_ICON: SheetSpec = SheetSpec {
-    path: "sprites/ai_coop_life_icon_32x32.png",
+    path: "sprites/ai_coop_outfits_32x32.png",
     cell: Vec2::new(32.0, 32.0),
     bounds: (Vec2::new(6.0, 4.0), Vec2::new(27.0, 28.0)),
 };
@@ -202,8 +202,6 @@ pub(crate) const ROUND_CLEAR_BEAT: f32 = 1.0;
 /// edge — the only row the nests leave clear.
 pub(crate) const TOP_BAND_TEXT_Y: f32 = 16.0;
 pub(crate) const HUD_TEXT_MARGIN: f32 = 24.0;
-/// The pause hint's row, in the bottom band beside the timer bars.
-pub(crate) const PAUSE_HINT_Y: f32 = WIN_H - BAND + 16.0;
 pub(crate) const TIMER_BAR_H: f32 = 14.0;
 const TIMER_BAR_HALF_H: f32 = TIMER_BAR_H / 2.0;
 pub(crate) const TIMER_BAR_MARGIN: f32 = 60.0;
@@ -289,6 +287,8 @@ pub(crate) const GRID_IMPULSE_HOME: (f32, f32) = (300.0, 110.0);
 // --- Soup splash (the particle a drowning or a sweeping leaves under its poof) ---
 /// The soup's sauce red, so a splash reads as the river rather than as water.
 pub(crate) const SPLASH_COLOR: Vec4 = Vec4::new(0.72, 0.19, 0.12, 1.0);
+/// A rotten egg's splat.
+pub(crate) const YOLK_COLOR: Vec4 = Vec4::new(0.85, 0.8, 0.25, 1.0);
 
 // --- the startup cards and the window icon ---------------------------------------
 // Synced from deion_assets like every sheet (`assets/sprites/sync.list`).
