@@ -6,9 +6,9 @@
 //! period away and shows only while its segment straddles a window edge, so
 //! lanes scroll seamlessly with no visual/collision mismatch.
 //!
-//! The crackers and the bun are the exception to the machine: they carry an
-//! animation and no `ClipStateMachine`, and the rules pose them frame by
-//! frame. A spawn writes the first pose through the same functions, because
+//! The crackers, the bun and a seated chicken are the exception to the machine:
+//! they carry an animation and no `ClipStateMachine`, and the game poses them
+//! frame by frame. A spawn writes the first pose through the same functions, because
 //! two of the three ways a match starts never reach the per-frame sync and an
 //! unposed animation would draw the wrong frame for one.
 
@@ -17,7 +17,7 @@ use engine_core::prelude::*;
 use crate::board::{build_map, tile_center, Terrain};
 use crate::constants::*;
 use crate::gameplay::pose_chicken;
-use crate::gameplay::poses::{bun_pose, pose_lane_crackers, write_pose, Pose};
+use crate::gameplay::poses::{bun_pose, headbang_pose, pose_lane_crackers, write_pose, Pose};
 use crate::gameplay::rules::{bun_nest, initial_lane_positions};
 use crate::types::*;
 use crate::wardrobe::plumage;
@@ -35,9 +35,10 @@ fn art_components(sheet: &SpriteSheet, spec: &SheetSpec, depth: f32) -> (Sprite,
 /// A chicken's states: the two poses in each of the four facings. A hop moves
 /// the chicken a whole tile in one frame, so `jump` is a one-shot back into
 /// the idle of the same facing — a hop in one direction never leaves it
-/// facing another.
+/// facing another. `headbang` is a Rotten Egg bird's in its basket, where the
+/// player's own bird takes the seat.
 pub(crate) fn player_machine() -> ClipStateMachine {
-    let mut states = Vec::with_capacity(Facing::ALL.len() * 2);
+    let mut states = vec![(HEADBANG_CLIP.to_string(), ClipState::staying(HEADBANG_CLIP))];
     for facing in Facing::ALL {
         let idle = facing.idle_state();
         let jump = facing.jump_state();
@@ -199,7 +200,8 @@ pub(crate) fn nest_center_at(col: u32) -> Vec2 {
 }
 
 /// The chicken seated in nest `slot` — the arriving player's own chicken,
-/// idling south on the nest's straw.
+/// on the nest's straw. The game poses it to the song from its first frame on
+/// (`headbang_pose`), so it carries no machine and plays no clip of its own.
 pub(crate) fn spawn_seated(
     world: &mut World,
     sheets: &Sheets,
@@ -208,11 +210,8 @@ pub(crate) fn spawn_seated(
 ) -> EntityId {
     let sheet = &sheets.chickens[player];
     let spec = &plumage(sheet).spec;
-    let (sprite, mut animation) = art_components(sheet, spec, SEATED_DEPTH);
-    // The one clip a seated chicken ever shows; with no machine of its own it
-    // simply loops, as it would on the board.
-    let _ = animation.play(&Facing::South.idle_state());
-    world
+    let (sprite, animation) = art_components(sheet, spec, SEATED_DEPTH);
+    let seated = world
         .spawn()
         .with(Name::new(format!("Seated {slot}")))
         .with(Transform2D::from_parts(
@@ -222,7 +221,9 @@ pub(crate) fn spawn_seated(
         ))
         .with(sprite)
         .with(animation)
-        .id()
+        .id();
+    write_pose(world, seated, headbang_pose(0.0));
+    seated
 }
 
 /// Where a sprite's cell sits on a nest: the nest's own canvas carries the

@@ -133,12 +133,12 @@ fn test_the_hitbox_is_the_narrower_body_of_both_chickens() {
     // One number for both players and every facing: a box that grew when the
     // chicken turned would punish turning, and two boxes in one co-op game is
     // unfair.
-    assert_eq!(CHICKEN_HALF, 11.5);
-    // Half the tall chicken's 23 px head-on body, so nothing is drawn narrower
-    // than the box it collides with. The round chicken's 29 px body overhangs
-    // it 3 px a side head-on — the overlap the manual pass judges, and one
+    assert_eq!(CHICKEN_HALF, 10.0);
+    // Half the tall chicken's 20 px head-on body, so nothing is drawn narrower
+    // than the box it collides with. The round chicken's 26 px body overhangs
+    // it 3 px a side facing us (2 px with its back to us) — the overlap the manual pass judges, and one
     // that can only let a player off.
-    const ROUND_HEAD_ON_WIDTH: f32 = 29.0;
+    const ROUND_HEAD_ON_WIDTH: f32 = 26.0;
     assert_eq!(ROUND_HEAD_ON_WIDTH / 2.0 - CHICKEN_HALF, 3.0);
     // Both sheets are wider than the box in every pose they draw.
     for spec in [&CHICKEN_ROUND, &CHICKEN_TALL] {

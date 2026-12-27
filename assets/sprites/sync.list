@@ -10,13 +10,13 @@
 # check_no_ai_assets.sh gate must still find them until Jesse's cleanup pass
 # turns them into hand-cleaned masters under deion_assets/topdown/.
 #
-# deion_assets 885d2dd20abcab3c762b81d0ccb473438291c5b7
-ai/topdown/chicken_speckle/ai_chicken_speckle.png
-ai/topdown/chicken_speckle_chef/ai_chicken_speckle_chef.png
-ai/topdown/chicken_speckle_shell/ai_chicken_speckle_shell.png
-ai/topdown/chicken_barred/ai_chicken_barred.png
-ai/topdown/chicken_barred_chef/ai_chicken_barred_chef.png
-ai/topdown/chicken_barred_shell/ai_chicken_barred_shell.png
+# deion_assets 4c43d1fd2b2d4648a401a4cff19bdfe93c6fcf24
+ai/topdown/chicken_speckle_overhead_3d/ai_chicken_speckle_overhead_3d.png
+ai/topdown/chicken_speckle_chef_overhead_3d/ai_chicken_speckle_chef_overhead_3d.png
+ai/topdown/chicken_speckle_shell_overhead_3d/ai_chicken_speckle_shell_overhead_3d.png
+ai/topdown/chicken_barred_overhead_3d/ai_chicken_barred_overhead_3d.png
+ai/topdown/chicken_barred_chef_overhead_3d/ai_chicken_barred_chef_overhead_3d.png
+ai/topdown/chicken_barred_shell_overhead_3d/ai_chicken_barred_shell_overhead_3d.png
 ai/topdown/props/coop_outfits/ai_coop_outfits_32x32.png
 ai/topdown/props/sushi_cart/ai_sushi_cart_64x48.png
 ai/topdown/props/donut_cart/ai_donut_cart_64x48.png

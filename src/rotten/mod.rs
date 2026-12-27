@@ -92,7 +92,7 @@ impl FroggerGame {
         self.backdrop = Some(spawning::spawn_backdrop(ctx.world, &ChaosTheme::for_mode(self.chaos_mode)));
         let mut cast = RottenCast::spawn(ctx.world, &self.sheets, &rules);
         cast.lay_baskets(ctx.world, &self.sheets, &self.board_maps, &rules);
-        cast.follow(ctx.world, &rules);
+        cast.follow(ctx.world, &rules, self.music.since_beat);
         self.rotten.playing = Some(RottenMatch { rules, cast, seconds_since_result: 0.0 });
 
         self.apply_theme(ctx.world);
@@ -142,7 +142,7 @@ impl FroggerGame {
                 playing.cast.lay_baskets(ctx.world, &self.sheets, &self.board_maps, &playing.rules);
             }
         }
-        playing.cast.follow(ctx.world, &playing.rules);
+        playing.cast.follow(ctx.world, &playing.rules, self.music.since_beat);
         let play_time = playing.rules.play_time;
         for (lane, xs) in self.lanes.iter_mut().zip(&playing.rules.lanes) {
             lane.xs.clone_from(xs);
@@ -194,7 +194,10 @@ impl FroggerGame {
         match event {
             RottenEvent::Hopped { seat } => {
                 let (Some(chicken), Some(entity)) = (playing.rules.chicken(seat), playing.cast.chickens[seat]) else { return };
-                pose_chicken(ctx.world, entity, chicken.facing, true);
+                // A hop into a basket ends in its headbang, which is posed already.
+                if chicken.basket.is_none() {
+                    pose_chicken(ctx.world, entity, chicken.facing, true);
+                }
                 ctx.particles.spawn_burst(chicken.position(), &effects::hop_puff(&theme, white));
                 self.music.play(ctx, Moment::Hop { chicken: entity, index: seat % 2 });
             }

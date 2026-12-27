@@ -25,14 +25,14 @@ const SPECKLED: [Plumage; 3] = [
     },
     Plumage {
         spec: SheetSpec {
-            path: "sprites/ai_chicken_speckle_chef.png",
+            path: "sprites/ai_chicken_speckle_chef_overhead_3d.png",
             ..CHICKEN_ROUND
         },
         icon: "round_chef",
     },
     Plumage {
         spec: SheetSpec {
-            path: "sprites/ai_chicken_speckle_shell.png",
+            path: "sprites/ai_chicken_speckle_shell_overhead_3d.png",
             ..CHICKEN_ROUND
         },
         icon: "round_shell",
@@ -45,14 +45,14 @@ const BARRED: [Plumage; 3] = [
     },
     Plumage {
         spec: SheetSpec {
-            path: "sprites/ai_chicken_barred_chef.png",
+            path: "sprites/ai_chicken_barred_chef_overhead_3d.png",
             ..CHICKEN_TALL
         },
         icon: "tall_chef",
     },
     Plumage {
         spec: SheetSpec {
-            path: "sprites/ai_chicken_barred_shell.png",
+            path: "sprites/ai_chicken_barred_shell_overhead_3d.png",
             ..CHICKEN_TALL
         },
         icon: "tall_shell",

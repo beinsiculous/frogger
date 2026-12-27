@@ -341,7 +341,7 @@ fn test_every_chicken_state_plays_a_clip_its_own_sheet_has() {
         let prepared = sidecar(spec);
         let clips: Vec<&str> = prepared.sheet.clips.iter().map(|(name, _)| name.as_str()).collect();
         let machine = world.get::<ClipStateMachine>(entity).expect("a machine");
-        assert_eq!(machine.states().len(), 8, "two poses in each of four facings");
+        assert_eq!(machine.states().len(), 9, "two poses in each of four facings, and the headbang");
         for (state, row) in machine.states() {
             assert!(
                 clips.contains(&row.clip.as_str()),
@@ -379,13 +379,92 @@ fn test_a_spawned_lane_and_nest_are_owned_by_the_game() {
     assert!(world.get::<SpriteAnimation>(seated).unwrap().current_clip.is_some());
 }
 
+/// The opaque pixels of `clip`'s frames in `spec`'s PNG, one column mask and one
+/// row mask a frame, across the cell.
+fn drawn_masks(spec: &SheetSpec, clip: &str) -> Vec<([bool; 48], [bool; 48])> {
+    let png = image::open(crate::test_support::asset_base().join(spec.path)).expect("the sheet is synced").to_rgba8();
+    let across = png.width() / 48;
+    let sheet = sidecar(spec).sheet;
+    let (_, clip) = sheet.clips.iter().find(|(name, _)| name == clip).expect("the clip");
+    let frames = clip.frame_indices.iter().map(|&cell| {
+        let mut masks = ([false; 48], [false; 48]);
+        for y in 0..48 {
+            for x in 0..48 {
+                if png.get_pixel(cell % across * 48 + x, cell / across * 48 + y)[3] > 0 {
+                    masks.0[x as usize] = true;
+                    masks.1[y as usize] = true;
+                }
+            }
+        }
+        masks
+    });
+    frames.collect()
+}
+
+/// The first set place of a mask and one past its last.
+fn span(mask: &[bool; 48]) -> (f32, f32) {
+    let first = mask.iter().position(|&set| set).expect("something is drawn");
+    let last = mask.iter().rposition(|&set| set).expect("something is drawn");
+    (first as f32, last as f32 + 1.0)
+}
+
+#[test]
+fn test_the_chickens_boxes_and_the_hit_box_are_what_their_sheets_draw() {
+    let mut narrowest = f32::MAX;
+    for spec in [&CHICKEN_ROUND, &CHICKEN_TALL] {
+        let (mut from, mut to) = (Vec2::splat(48.0), Vec2::ZERO);
+        for facing in Facing::ALL {
+            for clip in [facing.idle_state(), facing.jump_state()] {
+                for (columns, rows) in drawn_masks(spec, &clip) {
+                    let ((left, right), (top, bottom)) = (span(&columns), span(&rows));
+                    from = from.min(Vec2::new(left, top));
+                    to = to.max(Vec2::new(right, bottom));
+                    narrowest = narrowest.min(right - left);
+                }
+            }
+        }
+        assert_eq!(spec.bounds, (from, to), "{}", spec.path);
+    }
+    assert_eq!(narrowest, CHICKEN_HEAD_ON_WIDTH, "the hit box is the narrowest a bird is drawn");
+    // And no frame of any bird, dressed or bare, leaves the box standing out past it.
+    let dressed = ["speckle", "speckle_chef", "speckle_shell", "barred", "barred_chef", "barred_shell"];
+    for look in dressed {
+        let path: &'static str = format!("sprites/ai_chicken_{look}_overhead_3d.png").leak();
+        let spec = SheetSpec { path, ..CHICKEN_ROUND };
+        for facing in Facing::ALL {
+            for clip in [facing.idle_state(), facing.jump_state()] {
+                for (columns, _) in drawn_masks(&spec, &clip) {
+                    let (left, right) = span(&columns);
+                    assert!(left <= 24.0 - CHICKEN_HALF && right >= 24.0 + CHICKEN_HALF, "{look} {clip}: {left} to {right}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_a_bird_at_home_bangs_its_head_once_a_beat_and_lowest_on_it() {
+    assert_eq!(headbang_pose(0.0).frame, HEADBANG_LOW_FRAME);
+    let mut shown: Vec<usize> = (0..HEADBANG_FRAMES)
+        .map(|step| headbang_pose(HEADBANG_SECS * (step as f32 + 0.5) / HEADBANG_FRAMES as f32).frame)
+        .collect();
+    assert_eq!(shown[0], HEADBANG_LOW_FRAME, "it stays down for the frame the beat lands on");
+    shown.sort_unstable();
+    assert_eq!(shown, (0..HEADBANG_FRAMES).collect::<Vec<_>>(), "every frame once between two beats");
+    assert_eq!(headbang_pose(HEADBANG_SECS * 5.0 + 0.001).frame, HEADBANG_LOW_FRAME, "and in time with no beat to hear");
+    // The round bird's mohawk comes down with its head, so its top row says how low that is.
+    let tops: Vec<f32> = drawn_masks(&CHICKEN_ROUND, HEADBANG_CLIP).iter().map(|(_, rows)| span(rows).0).collect();
+    assert_eq!(tops[HEADBANG_LOW_FRAME], tops.iter().copied().fold(0.0, f32::max), "{tops:?}");
+}
+
 #[test]
 fn test_every_pose_frame_count_is_the_one_its_sidecar_declares() {
     // The poses are pure and cannot see a loaded sheet, so their frame counts
     // are typed. A count that is long for its clip asks for a frame the sheet
     // does not have, and the engine then leaves the previous clip's cell on
     // screen — a cracker drawn mid-sink while the rules have it submerged.
-    let cases: [(&SheetSpec, &str, usize); 9] = [
+    let cases: [(&SheetSpec, &str, usize); 10] = [
+        (&CHICKEN_ROUND, HEADBANG_CLIP, HEADBANG_FRAMES),
         (&CRACKER, CRACKER_RISE, CRACKER_RISE_FRAMES),
         (&CRACKER, CRACKER_IDLE, CRACKER_IDLE_FRAMES),
         (&CRACKER, CRACKER_WARNING, CRACKER_WARNING_FRAMES),

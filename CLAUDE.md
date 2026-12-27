@@ -61,6 +61,8 @@ This is a single-crate game (`insiculous_frogger`) built on the in-house `insicu
 
 **The drawn danger is posed, not machined (D22).** The crackers and the bun carry a `SpriteAnimation` and **no** `ClipStateMachine`: `cracker_pose` and `bun_pose` are pure functions of the rules' own cycle and return the clip **and the frame within it**, which the game writes as `current_clip`/`current_frame` with `playing = false`. A lead-in ends at the flip and a lead-out begins at it, so a cracker drawn rising is already rideable and one drawn sinking is not yet lethal: looking dangerous while safe can only let a player off, and looking safe while dangerous never happens. The lethal window is never restated — each pose asks `crackers_submerged`/`bun_open`, which own the flip, and only the lead windows are the pose module's own arithmetic. A filled nest draws no bun. Outside the Ridiculous family neither leaves its rest pose. **A spawn asks the same rule** — `bun_placement` decides the bun's nest, place and visibility as well as its pose, and `spawning` writes a chicken's start tile through the same helper a round's end uses — because two of the three ways a match starts reach a rendered frame before the per-frame sync does, and an unwritten spawn frame is a frame at the world origin.
 
+**A bird that gets home bangs its head on the beat.** `headbang_pose` picks the frame from the seconds since the song's last heard beat (`Music::since_beat`, counted in every state), so every bird in a nest, or in a Rotten Egg basket, bangs together and is lowest on the beat however late it arrived. The pause menu holds them still; the round-clear beat does not. With no song they keep its tempo. A classic nest's bird is its own entity with no machine; a Rotten Egg bird is the player's, so `headbang` is a state of its machine too.
+
 **One writer of the chicken's pose (D21).** `ChickenState.facing` is the single source; `pose_chicken` does `transition_to(<clip>_<facing>)` **and then** `play` of the same clip. Both calls are needed: `transition_to` alone is a no-op on the state the machine is already in (three fast hops would play one jump), and `play` alone is reverted the same frame because the machine re-selects its own state's clip (a turn mid-jump would keep drawing the old direction). A hop sets the facing and calls it with `jump`; a respawn, a round clear and a match start set north and call it with `idle`. Riding never turns the chicken. Hops are instant — no tween.
 
 **2-player co-op** shares the board, nests, and pooled score but keeps per-chicken lives, attempt timers, and respawn columns (`COOP_START_COLS`); a chicken out of lives retires (hidden, no input) while the partner plays on, and the match ends only when all are retired. Input follows the engine convention: 1P merges both player slots (WASD, arrows, and either pad all steer the one chicken); co-op routes P1/P2 by index. Gameplay never reads raw `KeyCode`s; menus use `MenuInput::read`.
@@ -109,8 +111,8 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 
   | subject | cell | drawn | extent / anchor |
   |---|---|---|---|
-  | round chicken (speckled) | 48×48 | 40×39, its mohawk two rows over | 29 px head-on, 38 beak to tail |
-  | tall chicken (barred) | 48×48 | 40×45 | 23 px head-on, 38 beak to tail |
+  | round chicken (speckled) | 48×48 | 40×42 | 26 px head-on, 36 beak to tail |
+  | tall chicken (barred) | 48×48 | 38×42 | 20 px head-on, 34 beak to tail |
   | sushi / donut cart | 64×48 | 55×35 / 55×37 | half-length 27.5 |
   | hot dog cart | 96×48 | 87×35 | half-length 43.5 |
   | celery / baguette raft | 64×32 / 96×32 | 60×27 / 89×25 | two abutted: half-length 62 / 92.5 |
@@ -122,14 +124,15 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **1× on 48 px rows, pixel-snapped** (`GameConfig::with_pixel_snap(true)`, D15): one art pixel per
   window pixel at `RENDER_UNIT = 80`, nearest filtering, no faked scale. Every art sprite is drawn
   white with emissive 0 — the neon tints are gone with the neon build.
-- **`CHICKEN_HALF = 11.5`, one number for both players and every facing.** It is half the tall
-  chicken's head-on body (23 px), so nothing is ever drawn narrower than the box it collides with;
-  the round chicken's 29 px body overhangs it 3 px a side head-on, and both overhang it beak to
+- **`CHICKEN_HALF = 10`, one number for both players and every facing.** It is half the tall
+  chicken's head-on body (20 px), so nothing is ever drawn narrower than the box it collides with;
+  the round chicken's body overhangs it 3 px a side facing us and 2 px with its back to us, and both overhang it beak to
   tail, which can only let a player off. A box that grew when the chicken turned would punish
   turning, and two boxes in one co-op game is unfair.
 - **The round-clear beat** and **the posed danger** are the two behaviours this re-skin added; the
   Architecture section above carries both. The turtle and bun *timings* did not change — they gained
   drawn lead-ins.
+- **The chickens are baked from 3D models** (`_overhead_3d` sheets, DEION_STYLE.md §9). The model's script is the master; a fix is made there, baked, and synced in. The life icons and the title art are still drawn.
 - **Style SSOT:** `deion_assets/DEION_STYLE.md` via the `deion_assets -> ../../deion_assets`
   symlink. AI art is quarantined (`ai_` prefix, `deion_assets/ai/` only). See §6 of
   `deion_assets/DEION_STYLE.md` for the policy on free and paid releases.
@@ -205,10 +208,9 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- Build the playable game for `/games/chicken-coop/v16/`. The local editor
-  uses `/playground/frogger/v10/` for its changed asset set. Studio keeps
-  the published v9 editor and its original assets together until a separate
-  editor rollout. Keep the previous playable version for rollback. The checks in
+- `dev` of the site serves `/games/chicken-coop/v18/`, with the modelled chickens, so
+  the next game build is v19. The next editor build uses `/playground/frogger/v11/`;
+  the site's editor is still v10, with the drawn ones. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 
 ## Work tracking

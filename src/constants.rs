@@ -39,26 +39,24 @@ pub(crate) const ROUND_SPEED_MULT_MAX: f32 = 2.0;
 // --- The sheets ---------------------------------------------------------------------
 // One `SheetSpec` per synced sheet: where the copy lives, how big one art cell
 // is, and the opaque box of the art inside that cell. Every box below was
-// measured from the synced PNG at deion_assets 5789034 on 2026-09-21 as the
+// measured from its synced PNG as the
 // union over the frames the sheet's clips play, with the bottom-right corner
 // one past the last opaque pixel.
 
 const CHICKEN_CELL: Vec2 = Vec2::new(48.0, 48.0);
-/// The round chicken: 40 x 39 px of body in its cell — 29 wide head-on,
-/// 38 beak to tail. The box is the bird's, not the mohawk's: the spikes stand
-/// two rows above it at the top of a north or sideways jump, and a box grown
-/// to hold them would draw the whole bird a pixel lower on its tile.
-const CHICKEN_ROUND_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 3.0), Vec2::new(44.0, 42.0));
-/// The tall chicken: 40 x 45 px — 23 wide head-on, 38 beak to tail.
-const CHICKEN_TALL_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 1.0), Vec2::new(44.0, 46.0));
+/// The round chicken over its idles and jumps: 26 px wide head-on, 36 beak to
+/// tail, wider only while a jump spreads its wings.
+const CHICKEN_ROUND_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 2.0), Vec2::new(44.0, 44.0));
+/// The tall chicken's: 20 px wide head-on, 34 beak to tail.
+const CHICKEN_TALL_BOUNDS: (Vec2, Vec2) = (Vec2::new(5.0, 2.0), Vec2::new(43.0, 44.0));
 
 pub(crate) const CHICKEN_ROUND: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_speckle.png",
+    path: "sprites/ai_chicken_speckle_overhead_3d.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_ROUND_BOUNDS,
 };
 pub(crate) const CHICKEN_TALL: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_barred.png",
+    path: "sprites/ai_chicken_barred_overhead_3d.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_TALL_BOUNDS,
 };
@@ -158,14 +156,14 @@ pub(crate) const COOP_WALL: SheetSpec = SheetSpec {
 };
 
 // --- The chickens -------------------------------------------------------------
-/// The tall chicken's head-on body: 23 px between its wings, measured across
-/// its `idle_south` frames (13..36). The narrowest the chicken is ever drawn.
-const CHICKEN_HEAD_ON_WIDTH: f32 = 23.0;
+/// The tall chicken's head-on body: 20 px from wing to wing (14..34), standing
+/// or crouched to jump. The narrowest the chicken is ever drawn.
+pub(crate) const CHICKEN_HEAD_ON_WIDTH: f32 = 20.0;
 /// The chicken's hitbox: half the tall chicken's head-on body. One number for
 /// both players and every facing — a box that grew when the chicken turned
 /// would punish turning, and two boxes in one co-op game is unfair. The round
-/// chicken's 29 px body overhangs it 3 px a side head-on and both overhang it
-/// beak to tail, which can only let a player off.
+/// chicken's body overhangs it 3 px a side facing us, 2 px with its back to us,
+/// and both overhang it beak to tail, which can only let a player off.
 pub(crate) const CHICKEN_HALF: f32 = CHICKEN_HEAD_ON_WIDTH / 2.0;
 pub(crate) const STARTING_LIVES: u32 = 3;
 /// Seconds between death and respawn at the start row.
@@ -189,6 +187,12 @@ pub(crate) const NEST_Y: f32 =
 /// The chicken's 48 px cell therefore has its top-left at (24, 22) of the
 /// 96 x 80 canvas, and the wider bun's at (16, 22).
 pub(crate) const NEST_COMPOSITION_ANCHOR: Vec2 = Vec2::new(48.0, 46.0);
+
+/// One beat of the song, at its 152 BPM: how long a bird that got home takes to
+/// bang its head once.
+pub(crate) const HEADBANG_SECS: f32 = 60.0 / 152.0;
+/// The frame of `headbang` with the head at its lowest, which lands on the beat.
+pub(crate) const HEADBANG_LOW_FRAME: usize = 4;
 
 /// The round-clear beat: the fifth arrival plays out with the traffic still
 /// moving and no input, then the round advances. Never shorter than the nest's
