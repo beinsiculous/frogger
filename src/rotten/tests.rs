@@ -4,6 +4,7 @@ use engine_core::prelude::*;
 use engine_core::test_support::{GameHarness, InputEvent};
 
 use super::sim::*;
+use crate::board::tile_center;
 use crate::constants::*;
 use crate::menu::{title_index, TitleItem};
 use crate::test_support::{title_harness, FRAME};
@@ -266,4 +267,48 @@ fn a_badge_stays_with_its_chicken_when_the_editors_camera_pans_and_zooms() {
     let zoomed = badge(&harness);
     let expected = dragged + (panned - dragged) * 1.1;
     assert!(zoomed.distance(expected) < 2.0, "the badge went from {panned} to {zoomed}, not to {expected}");
+}
+
+#[test]
+fn birds_in_their_baskets_bang_their_heads_together_and_face_the_road_again_next_round() {
+    use crate::gameplay::poses::headbang_pose;
+    use crate::gameplay::rules::LANES;
+    let mut harness = in_a_race(&[1, 2, 3]);
+    let raft = LANES.iter().position(|lane| lane.row == 1).expect("a lane under the baskets");
+    let mut seated = Vec::new();
+    // Two guests hop in off a raft, some frames apart.
+    for (seat, basket) in [(1_u8, 0), (2, 1)] {
+        let rules = rules(&mut harness);
+        let x = tile_center(rules.basket_col(basket), 0).x;
+        rules.lanes[raft][0] = x;
+        let Role::Chicken(chicken) = &mut rules.players[seat as usize].as_mut().expect("a player").role else {
+            panic!("seat {seat} still races");
+        };
+        (chicken.row, chicken.x) = (1, x);
+        harness.step(FRAME, &[press(seat, REMOTE_ACTION_MOVE_UP)]);
+        let playing = harness.game().rotten.playing.as_ref().expect("a match");
+        assert_eq!(playing.rules.chicken(seat as usize).expect("home").basket, Some(basket));
+        let bird = playing.cast.chickens[seat as usize].expect("its bird");
+        assert_eq!(shown(&harness, bird).0, HEADBANG_CLIP, "never the hop that brought it in");
+        seated.push(bird);
+        harness.steps(7, FRAME);
+    }
+    for _ in 0..30 {
+        harness.step(FRAME, &[]);
+        let expected = headbang_pose(harness.game().music.since_beat);
+        for &bird in &seated {
+            assert_eq!(shown(&harness, bird), (expected.clip.to_string(), expected.frame));
+        }
+    }
+    rules(&mut harness).phase = Phase::RoundOver(0.0);
+    harness.steps(2, FRAME);
+    for bird in seated {
+        assert_eq!(shown(&harness, bird).0, Facing::START.idle_state());
+    }
+}
+
+/// The clip a bird shows, and the frame of it.
+fn shown(harness: &GameHarness<FroggerGame>, bird: EntityId) -> (String, usize) {
+    let animation = harness.world().get::<SpriteAnimation>(bird).expect("its animation");
+    (animation.current_clip.clone().expect("a clip"), animation.current_frame)
 }

@@ -341,6 +341,9 @@ impl FroggerGame {
             }
         }
 
+        for seated in self.seated.into_iter().flatten() {
+            write_pose(ctx.world, seated, headbang_pose(self.music.since_beat));
+        }
         self.sync_lanes(ctx.world, self.play_time);
         self.sync_bun(ctx);
         self.sync_life_icons(ctx);

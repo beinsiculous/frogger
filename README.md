@@ -90,6 +90,7 @@ BlackSamsGold).
 The neon frog build is gone; this is the Chicken Coop build.
 
 - **The player is a chicken.** The oldest joke in the world, finally playable.
+- **Home is worth a headbang.** A chicken in its nest bangs its head to the song.
 - **Co-op is the pun.** Two players = two chickens = a co-op that is, in fact,
   a chicken coop. Shared nests and score, individual lives.
 - Either seat can play the round or tall chicken. Both use the same

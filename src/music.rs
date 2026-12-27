@@ -53,6 +53,9 @@ pub(crate) struct MusicCounts {
 pub(crate) struct Music {
     pub(crate) game: GameMusic,
     pub(crate) counts: MusicCounts,
+    /// Seconds since the last beat was heard, counted in every state so that a bird held still
+    /// by the pause menu is back on the beat when it closes.
+    pub(crate) since_beat: f32,
     /// The bindings this frame triggered, in the order the game sent them: production's
     /// call order recorded for the same-frame order tests, never reconstructed.
     #[cfg(test)]
@@ -67,6 +70,7 @@ impl Default for Music {
         Self {
             game: GameMusic::new(SONG_PATH, "chicken coop", "CHICKEN_COOP_TELEMETRY"),
             counts: MusicCounts::default(),
+            since_beat: 0.0,
             #[cfg(test)]
             triggered: Vec::new(),
             #[cfg(test)]
@@ -126,6 +130,7 @@ impl Music {
             self.triggered.clear();
             self.pulsed_at.clear();
         }
+        self.since_beat = if ctx.audio.beat_heard(Subdivision::Beat) { 0.0 } else { self.since_beat + ctx.delta_time };
         let (counts, jam_units, pulsed) = (self.counts, self.game.jam_units(), self.game.pulsed());
         self.game.update(ctx, || {
             format!(

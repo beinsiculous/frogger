@@ -8,6 +8,7 @@ use super::sim::*;
 use crate::board::Terrain;
 use crate::constants::*;
 use crate::gameplay::pose_chicken;
+use crate::gameplay::poses::{headbang_pose, write_pose};
 use crate::hud::Board;
 use crate::spawning;
 use crate::types::*;
@@ -90,7 +91,7 @@ impl RottenCast {
     }
 
     /// Draw every chicken and basket where the rules say it is. The eggs are drawn with the badges.
-    pub(super) fn follow(&self, world: &mut World, rules: &Rotten) {
+    pub(super) fn follow(&self, world: &mut World, rules: &Rotten, since_beat: f32) {
         for seat in 0..MAX_PARTY_SEATS {
             let chicken = rules.chicken(seat).filter(|chicken| chicken.respawn_in <= 0.0);
             for (entity, drop) in [(self.chickens[seat], 0.0), (self.pads[seat], PAD_DROP)] {
@@ -103,12 +104,16 @@ impl RottenCast {
                 }
             }
             if let (Some(chicken), Some(entity)) = (chicken, self.chickens[seat]) {
-                let is_resting = chicken.basket.is_some() || (chicken.row == START_ROW && chicken.facing == Facing::START);
-                if is_resting {
-                    let facing = if chicken.basket.is_some() { Facing::South } else { Facing::START };
-                    let is_posed = world.get::<ClipStateMachine>(entity).is_some_and(|machine| machine.state() == facing.idle_state());
+                if chicken.basket.is_some() {
+                    if let Some(machine) = world.get_mut::<ClipStateMachine>(entity) {
+                        let _ = machine.transition_to(HEADBANG_CLIP);
+                    }
+                    // The machine starts the clip over on the frame it enters; from the next this holds.
+                    write_pose(world, entity, headbang_pose(since_beat));
+                } else if chicken.row == START_ROW && chicken.facing == Facing::START {
+                    let is_posed = world.get::<ClipStateMachine>(entity).is_some_and(|machine| machine.state() == Facing::START.idle_state());
                     if !is_posed {
-                        pose_chicken(world, entity, facing, false);
+                        pose_chicken(world, entity, Facing::START, false);
                     }
                 }
             }

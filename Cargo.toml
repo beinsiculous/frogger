@@ -25,6 +25,8 @@ glam = { version = "0.33.7", features = ["serde"] }
 engine_core = { path = "../../insiculous_2d/crates/engine_core", features = ["test-support"] }
 # The music tests read the committed song's sidecar, its MIDI and its bank back.
 music_midi = { path = "../../insiculous_2d/crates/music_midi" }
+# The art tests measure the chickens in their own PNGs.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The `=` pin must match the wasm-bindgen CLI (asserted by build_wasm.sh)

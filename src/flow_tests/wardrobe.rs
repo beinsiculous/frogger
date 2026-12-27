@@ -125,8 +125,8 @@ fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
         assert_eq!(
             textures.map(|handle| ctx.assets.texture_path(handle)),
             [
-                Some("sprites/ai_chicken_barred_shell.png"),
-                Some("sprites/ai_chicken_speckle_chef.png")
+                Some("sprites/ai_chicken_barred_shell_overhead_3d.png"),
+                Some("sprites/ai_chicken_speckle_chef_overhead_3d.png")
             ]
         );
     });
@@ -156,10 +156,7 @@ fn each_nest_keeps_the_arriving_hat_until_round_clear() {
     assert_eq!(run.game().score, score);
     assert_eq!(run.game().seated[0], Some(seated));
     assert_eq!(sprite(&run, seated).texture_handle, chef);
-    assert_eq!(
-        clip_of(run.world(), seated),
-        Some(Facing::South.idle_state())
-    );
+    assert_eq!(clip_of(run.world(), seated).as_deref(), Some(HEADBANG_CLIP));
     run.tap(Escape);
     for slot in 1..5 {
         fill_nest(&mut run, slot);

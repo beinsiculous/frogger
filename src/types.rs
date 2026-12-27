@@ -56,6 +56,9 @@ pub(crate) enum LaneKind {
 /// the same facing.
 pub(crate) const IDLE_CLIP: &str = "idle";
 pub(crate) const JUMP_CLIP: &str = "jump";
+/// A bird that got home, in its nest or its basket: facing the player, posed to
+/// the song's beat (`poses::headbang_pose`).
+pub(crate) const HEADBANG_CLIP: &str = "headbang";
 
 /// A cart's wheels and a conveyor's slats.
 pub(crate) const ROLL_CLIP: &str = "roll";

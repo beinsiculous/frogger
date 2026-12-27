@@ -13,7 +13,8 @@ use music_midi::rustysynth::SoundFont;
 use music_midi::{BackgroundScore, InstrumentSource, MusicalUnit, PartMode, PositionSnapshot, Quantize, SongData, SongFile};
 
 use crate::board::tile_center;
-use crate::constants::{HOME_COLS, HOME_ROW, LANE_PERIOD, START_ROW, WIN_W};
+use crate::constants::{HEADBANG_LOW_FRAME, HEADBANG_SECS, HOME_COLS, HOME_ROW, LANE_PERIOD, START_ROW, WIN_W};
+use crate::gameplay::poses::HEADBANG_FRAMES;
 use crate::gameplay::rules::{lane_velocity, LANES};
 use crate::music::SONG_PATH;
 use crate::test_support::*;
@@ -110,6 +111,7 @@ fn the_song_is_thirty_two_bars_of_two_four_at_152_ending_on_a_real_background_no
     assert_eq!(loop_end, 32 * BAR_TICKS, "the loop ends on bar 33's downbeat");
     let tempo = song.tempo_map();
     assert_eq!(tempo.microseconds_per_quarter_at(0), 394_737, "152 BPM from the first tick");
+    assert!((HEADBANG_SECS - 0.394_737).abs() < 1e-5, "a headbang is one of those beats");
     assert!((tempo.seconds_at_tick(loop_end) - 25.263_168).abs() < 1e-6, "the loop is about 25.263 seconds");
     let bass = units_of(&song, "Bounce").last().expect("a unit");
     let end = bass.tick + bass.notes.iter().map(|note| note.duration_ticks).max().unwrap_or(0);
@@ -431,6 +433,8 @@ fn without_its_bank_the_game_runs_silent_and_counts_every_trigger_it_refuses() {
     assert_eq!(harness.game().music.triggered, ["hop"]);
     assert_eq!(harness.sound_sources().refused_triggers(), refused + 1, "refused, and counted");
     assert_eq!(harness.game().state, GameState::Playing, "and the game runs on");
+    fill_nest(&mut harness, 0);
+    assert_keeps_banging(&mut harness, 0);
 }
 
 
@@ -501,4 +505,74 @@ fn crosswalk_carnival_harmony_budgets_and_all_declared_presets_load() {
         let energy: f32 = left.iter().chain(&right).map(|sample| sample * sample).sum();
         assert!(energy > 0.0001, "{action} has nonzero PCM, not only a selectable zone");
     }
+}
+
+/// The frame of the headbang nest `slot`'s bird shows.
+fn banging(harness: &GameHarness<FroggerGame>, slot: usize) -> usize {
+    let seated = harness.game().seated[slot].expect("a bird at home");
+    let animation = harness.world().get::<SpriteAnimation>(seated).expect("its animation");
+    assert_eq!(animation.current_clip.as_deref(), Some(HEADBANG_CLIP));
+    animation.current_frame
+}
+
+/// A beat's worth of frames shows most of the headbang, so the bird is not held still.
+fn assert_keeps_banging(harness: &mut GameHarness<FroggerGame>, slot: usize) {
+    let mut shown: Vec<usize> = Vec::new();
+    for _ in 0..24 {
+        harness.step(FRAME, &[]);
+        shown.push(banging(harness, slot));
+    }
+    shown.sort_unstable();
+    shown.dedup();
+    assert!(shown.len() > HEADBANG_FRAMES / 2, "{shown:?}");
+}
+
+#[test]
+fn birds_at_home_bang_their_heads_together_and_are_down_on_the_beat() {
+    let mut harness = harness(GameMode::SinglePlayer, ChaosMode::Normal);
+    fill_nest(&mut harness, 0);
+    assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "posed before its first frame is drawn");
+    next_pulse(&mut harness, |_| {});
+    assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "down on the beat");
+    for _ in 0..9 {
+        harness.step(FRAME, &[]);
+    }
+    assert_ne!(banging(&harness, 0), HEADBANG_LOW_FRAME, "and up between two");
+    fill_nest(&mut harness, 3);
+    harness.step(FRAME, &[]);
+    assert_eq!(banging(&harness, 3), banging(&harness, 0), "a later arrival joins in step");
+
+    // The pause menu holds them still while the beats go on being counted under it.
+    key(&mut harness, KeyCode::Escape);
+    assert!(harness.game().pause.is_active());
+    let held = banging(&harness, 0);
+    let heard = std::cell::Cell::new(0);
+    poll(&mut harness, Duration::from_secs(3), "two beats heard under the pause menu", |harness| {
+        assert_eq!(banging(harness, 0), held);
+        if harness.audio().beat_heard(Subdivision::Beat) {
+            heard.set(heard.get() + 1);
+            assert_eq!(harness.game().music.since_beat, 0.0, "counted from the beat just heard");
+        }
+        heard.get() >= 2
+    });
+    key(&mut harness, KeyCode::Escape);
+    let steps = (harness.game().music.since_beat / FRAME).round();
+    assert!(steps <= 4.0, "still counting from that beat when the menu closes: {steps} frames");
+    next_pulse(&mut harness, |_| {});
+    assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "down on the next beat");
+
+    // The round-clear beat ripples nothing, but the birds in it bang on.
+    arm_beat(&mut harness);
+    assert_keeps_banging(&mut harness, 4);
+
+    // And so do the birds behind the Game Over panel.
+    start_match(&mut harness, GameMode::SinglePlayer, ChaosMode::Normal);
+    fill_nest(&mut harness, 0);
+    harness.context(|game, _| {
+        game.chickens[0].lives = 1;
+        game.chickens[0].timer = 0.001;
+    });
+    harness.step(FRAME, &[]);
+    assert_eq!(harness.game().state, GameState::GameOver);
+    assert_keeps_banging(&mut harness, 0);
 }

@@ -1,6 +1,7 @@
-//! The cracker's and the bun's drawn poses.
+//! The cracker's and the bun's drawn poses, and the headbang of a bird that got
+//! home.
 //!
-//! Neither carries a state machine or a timer of its own: a pose is a pure
+//! Neither the cracker nor the bun carries a state machine or a timer of its own: a pose is a pure
 //! function of the cycle the rules already run on, so the drawn danger can
 //! never drift from the real one. A lead-in ends at the flip and a lead-out
 //! begins at it, which is what makes looking dangerous while safe possible —
@@ -35,7 +36,8 @@ impl Pose {
 /// Write a pose onto an entity: the clip and the frame the rules chose, held
 /// still. `play` is deliberately not used — it restarts the clip and marks it
 /// playing, and a machine on the entity would re-select its own state's clip
-/// over the top.
+/// over the top. So on an entity with a machine, move the machine to the state
+/// that plays this clip first.
 pub(crate) fn write_pose(world: &mut World, entity: EntityId, pose: Pose) {
     let Some(animation) = world.get_mut::<SpriteAnimation>(entity) else {
         return;
@@ -59,6 +61,17 @@ pub(crate) const BUN_WARNING_FRAMES: usize = 2;
 pub(crate) const BUN_OPENING_FRAMES: usize = 3;
 pub(crate) const BUN_OPEN_FRAMES: usize = 2;
 pub(crate) const BUN_CLOSING_FRAMES: usize = 3;
+pub(crate) const HEADBANG_FRAMES: usize = 8;
+
+/// A bird that got home, `since_beat` seconds after the song's last beat: its
+/// head at its lowest on the beat, up and down again before the next. Drawn from
+/// the beat rather than played, so every bird at home bangs together however far
+/// apart they arrived. With no song to hear it keeps the song's own tempo.
+pub(crate) fn headbang_pose(since_beat: f32) -> Pose {
+    let share = since_beat.max(0.0) / HEADBANG_SECS;
+    let frames_on = (share * HEADBANG_FRAMES as f32) as usize;
+    Pose::new(HEADBANG_CLIP, (HEADBANG_LOW_FRAME + frames_on) % HEADBANG_FRAMES)
+}
 
 /// Which frame of a clip `elapsed` seconds into its window is showing, at the
 /// rate the art was drawn at. A looping clip wraps through its frames; a
