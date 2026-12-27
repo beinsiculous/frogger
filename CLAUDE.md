@@ -208,8 +208,9 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- The next game build uses `/games/chicken-coop/v18/` and the next editor build
-  `/playground/frogger/v11/`; the site serves v17 and v10, with the drawn chickens. Keep the previous playable version for rollback. The checks in
+- `dev` of the site serves `/games/chicken-coop/v18/`, with the modelled chickens, so
+  the next game build is v19. The next editor build uses `/playground/frogger/v11/`;
+  the site's editor is still v10, with the drawn ones. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 
 ## Work tracking
