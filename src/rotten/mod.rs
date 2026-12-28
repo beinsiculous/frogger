@@ -141,7 +141,7 @@ impl FroggerGame {
         let is_over = playing.result.is_some();
         if is_over {
             self.update_rotten_result(ctx);
-        } else if self.pause_holds(ctx) {
+        } else if self.pause_holds(ctx, MAX_PARTY_SEATS) {
             self.show_rotten(ctx);
             return;
         }

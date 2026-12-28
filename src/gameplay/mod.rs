@@ -44,7 +44,7 @@ pub(crate) fn pose_chicken(world: &mut World, entity: EntityId, facing: Facing, 
 
 impl FroggerGame {
     pub(crate) fn update_gameplay(&mut self, ctx: &mut GameContext) {
-        if self.state == GameState::Playing && self.pause_holds(ctx) {
+        if self.state == GameState::Playing && self.pause_holds(ctx, CLASSIC_SEATS) {
             return;
         }
 
@@ -77,8 +77,8 @@ impl FroggerGame {
 
     /// The pause gate: whether the rest of this frame belongs to the pause menu. While it is up the
     /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass.
-    pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext) -> bool {
-        let action = self.pause.update_with_settings(ctx);
+    pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext, capacity: usize) -> bool {
+        let action = self.pause.update_for_match(ctx, capacity);
         if self.pause.take_players_request() {
             self.open_players(ctx, engine_core::players_menu::Entry::Pause(self.human_seats()));
         }
