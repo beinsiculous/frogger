@@ -91,6 +91,10 @@ impl Game for FroggerGame {
         achievements::register_all(achievements, strings);
     }
 
+    fn list_wardrobe(&self) -> engine_core::players_menu::WardrobeListing {
+        wardrobe::listing()
+    }
+
     fn init(&mut self, ctx: &mut GameContext) {
         // Resolve against the configured asset base so the same relative
         // path works natively (game dir) and on the web (VFS keys).

@@ -28,18 +28,20 @@ untouched until round clear. `player_labels.rs` draws names beside the lives
 and places numbers at the birds' feet to leave the next lane visible. Names
 and seat numbers keep the body font. The rest of the HUD uses the active
 locale. Only the bare speckled sheet must load. Missing studs or a missing crest are left
-off. If the barred base is missing, Players reports unavailable looks and both guests can
+off. If the barred base is missing, Profile reports unavailable looks and both guests can
 still play as numbered speckled birds.
 
-The title menu allows changes to both seats. Pause allows outfit changes for
-local participants in the current mode, including a player waiting to restart.
-The engine filters out remote seats. Run the wardrobe update before handling game
-input and keep the pause clock stopped while editing. Names come from
-`Wardrobe::label`, which hides them while a Party Room shares the screen.
-Keep seat numbers visible even when names are hidden. The editor uses a
-temporary roster. Browser profiles live in `beinsiculous.games.chicken-coop.players`
-and native profiles in `chicken-coop.players.json`. Scores and achievements
-stay in the existing device slots.
+The engine's creator (`players_menu::Wardrobe`, `with_codes`) asks for letters, a color, a look
+and gear before a profile's first match: `start_when_players_are_ready` stands between the menu and
+the match, and `update.begin` starts it once everybody is ready. Pause changes the looks of local
+players in the current mode, and a new code waits for the next match (`begin_match`). The engine
+filters out remote seats. Run the wardrobe update before handling game input and keep the pause
+clock stopped while editing. Call a player by `ctx.identities.label` and `.color`, never by a seat
+number. `Wardrobe::label` is the longer name beside it, hidden while a Party Room shares the
+screen. The editor uses a temporary roster. On the site players live on the site's profile, and
+those saved before that in `beinsiculous.games.chicken-coop.players` are only read. A native build keeps
+`chicken-coop.players.json`. `list_wardrobe` lists the same looks for the site's player page. Scores and
+achievements stay in the existing device slots.
 
 ## Architecture
 
@@ -156,7 +158,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **An egg never kills.** It knocks a chicken back a row, and what the chicken lands on has its say a frame later.
 - A hop at the host's machine waits `HOST_HOP_DELAY_SECONDS` while a guest races, because guests see the board late.
 - **Who holds a seat comes from the engine's `PartySeats`.** Only the host's machine moves the lobby and the result screen; the classic modes and the title hear the first two seats (`CLASSIC_SEATS`).
-- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Players row: color and number tell eight apart.
+- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Profile row: color and number tell eight apart.
 
 ## Music (Crosswalk Carnival, 2026-11)
 
@@ -210,7 +212,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- `dev` of the site serves `/games/chicken-coop/v20/`, with the modelled chickens, so
+- The build with the player creator is `/games/chicken-coop/v21/`, with the modelled chickens, so
   the next game build is v21. The next editor build uses `/playground/frogger/v11/`;
   the site's editor is still v10, with the drawn ones. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.

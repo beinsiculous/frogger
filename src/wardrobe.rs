@@ -7,7 +7,7 @@ use crate::{
 };
 use engine_core::{
     players::{GearSlot, Outfit, Roster, Seat},
-    players_menu::{matching_sheet, wear, Base, Choice, Entry, GearRules, Preview, Slot, Wardrobe},
+    players_menu::{matching_sheet, wear, Base, Choice, Entry, GearRules, ListedGear, ListedLayer, ListedLook, Preview, Slot, Wardrobe, WardrobeListing},
     prelude::*,
 };
 
@@ -46,9 +46,9 @@ const GEAR: [Choice; 12] = [
     Choice::new("bowler", "players.gear.bowler", "Bowler"),
 ];
 const SLOTS: [Slot; 3] = [
-    Slot { worn_on: GearSlot::Head, name: Choice::new("head", "players.slot.head", "Head"), gear: &["chef", "shell", "mohawk", "straw", "bowler"] },
-    Slot { worn_on: GearSlot::Neck, name: Choice::new("neck", "players.slot.neck", "Neck"), gear: &["chain", "bandana", "tie"] },
-    Slot { worn_on: GearSlot::Body, name: Choice::new("body", "players.slot.body", "Body"), gear: &["vest", "apron", "overalls", "suit"] },
+    Slot { worn_on: GearSlot::Head, name: Choice::new("head", "players.slot.head", "Hat"), gear: &["chef", "shell", "mohawk", "straw", "bowler"] },
+    Slot { worn_on: GearSlot::Neck, name: Choice::new("neck", "players.slot.neck", "Neckwear"), gear: &["chain", "bandana", "tie"] },
+    Slot { worn_on: GearSlot::Body, name: Choice::new("body", "players.slot.body", "Clothes"), gear: &["vest", "apron", "overalls", "suit"] },
 ];
 const RULES: GearRules = GearRules { slots: &SLOTS, clashes: &[] };
 /// What a bird has round its neck and on its head until a player picks something else.
@@ -65,6 +65,21 @@ const POSES: [Choice; 5] = [
 
 fn gear_path(bird: &str, piece: &str) -> String {
     format!("sprites/ai_chicken_{bird}_gear_{piece}_3d.png")
+}
+
+/// Every bird and piece, pictured at rest.
+pub(crate) fn listing() -> WardrobeListing {
+    let looks = BIRDS.iter().map(|(choice, spec)| {
+        let layer = |piece| ListedLayer { sheet: gear_path(choice.id, piece), corner: [0, 0], dyes: Vec::new() };
+        ListedLook {
+            choice: *choice,
+            sheet: spec.path.to_owned(),
+            bare: None,
+            usual: vec![(GearSlot::Neck, layer(STUDS)), (GearSlot::Head, layer(CREST))],
+            gear: GEAR.iter().map(|gear| (*gear, ListedGear::Layer(layer(gear.id)))).collect(),
+        }
+    });
+    WardrobeListing { looks: looks.collect(), cells: WardrobeListing::one_cell(POSES[0].id), rules: RULES }
 }
 
 /// The pieces `outfit` shows, innermost first.
@@ -123,7 +138,7 @@ pub(crate) fn load(ctx: &mut GameContext, reference: &SpriteSheet) -> Wardrobe<B
     let roster = if cfg!(any(test, feature = "editor")) || !ctx.settings.has_game_slot() {
         Roster::default()
     } else {
-        Roster::for_game("chicken-coop")
+        Roster::for_player_profiles("chicken-coop")
     };
     load_for_roster(ctx, reference, roster)
 }
@@ -133,10 +148,14 @@ pub(crate) fn load_for_roster(ctx: &mut GameContext, reference: &SpriteSheet, ro
     Wardrobe::load_with_rules(roster, bases, &POSES, RULES, |outfit| dressed(ctx.assets, reference, outfit))
         .expect("the default speckled bird")
         .with_guest_base(Seat::Two, BIRDS[1].0)
+        .with_codes()
 }
 
+/// The part of his cell a resting bird and his tallest hat stay within.
+const BIRD_IN_CELL: Rect = Rect { x: 8.0, y: 5.0, width: 32.0, height: 39.0 };
+
 pub(crate) fn preview(ui: &mut UIContext, preview: Preview<'_>, bird: &Bird) {
-    preview.draw_dressed(ui, &bird.sheet, &bird.worn, preview.pose.id, bird.spec.cell);
+    preview.close_up(ui, BIRD_IN_CELL, bird.spec.cell).draw_dressed(ui, &bird.sheet, &bird.worn, preview.pose.id, bird.spec.cell);
 }
 
 impl FroggerGame {
@@ -147,6 +166,26 @@ impl FroggerGame {
     pub(crate) fn open_players(&mut self, ctx: &mut GameContext, entry: Entry) {
         if let Some(players) = &mut self.wardrobe {
             players.open(ctx, entry);
+        }
+    }
+
+    /// Start the chosen mode, first asking whoever has no code or color yet. A party asks nobody.
+    pub(crate) fn start_when_players_are_ready(&mut self, ctx: &mut GameContext) {
+        let humans = self.human_seats();
+        let is_party = self.mode == GameMode::RottenEgg;
+        if is_party || self.wardrobe.as_mut().is_none_or(|players| players.ready_to_play(ctx, humans)) {
+            self.start_game(ctx);
+        }
+    }
+
+    /// Seat the players of the match that is starting, as their own birds.
+    pub(crate) fn seat_players(&mut self, ctx: &mut GameContext) {
+        let humans = self.human_seats();
+        if let Some(players) = &mut self.wardrobe {
+            players.begin_match(ctx, humans);
+            for (index, bird) in self.sheets.chickens.iter_mut().enumerate() {
+                bird.clone_from(players.equipped(index));
+            }
         }
     }
 
@@ -170,6 +209,9 @@ impl FroggerGame {
                     ctx.world.add_component(&entity, bird.worn.clone()).ok();
                 }
             }
+        }
+        if update.begin {
+            self.start_game(ctx);
         }
         update.consumed
     }

@@ -36,6 +36,7 @@ impl FroggerGame {
             self.start_rotten(ctx);
             return;
         }
+        self.seat_players(ctx);
 
         self.score = 0;
         self.round = 1;
@@ -80,15 +81,14 @@ impl FroggerGame {
         self.apply_theme(ctx.world);
         self.state = GameState::Playing;
         self.music.game.restart(ctx);
-        ctx.emit_room_cue(&RoomCue::identity(PlayerId::P1, "Player 1 — Chicken 1", "#3DFA7E"));
+        // Alone, both players' controls steer the one, so a guest in the second seat plays it too.
+        let second = if self.mode == GameMode::TwoPlayerCoop { PlayerId::P2 } else { PlayerId::P1 };
+        for (seat, player) in [(PlayerId::P1, PlayerId::P1), (PlayerId::P2, second)] {
+            let cue = ctx.identities.room_cue(player, "Chicken");
+            ctx.emit_room_cue(&RoomCue { seat: seat.0, ..cue });
+        }
         for cue in watching_cues(CLASSIC_SEATS) {
             ctx.emit_room_cue(&cue);
-        }
-        if self.mode == GameMode::TwoPlayerCoop {
-            ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 2", "#F5C451"));
-        } else {
-            // Both players' controls steer the one, so a guest in the second seat plays it too.
-            ctx.emit_room_cue(&RoomCue::identity(PlayerId::P2, "Player 2 — Chicken 1", "#F5C451"));
         }
     }
 

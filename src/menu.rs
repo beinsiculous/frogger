@@ -204,7 +204,7 @@ impl FroggerGame {
             // Mirror the runtime selection into the engine context so any
             // code reading ctx.chaos_mode agrees with self.chaos_mode.
             ctx.chaos_mode = self.chaos_mode;
-            self.start_game(ctx);
+            self.start_when_players_are_ready(ctx);
         }
     }
 }

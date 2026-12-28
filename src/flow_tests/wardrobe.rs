@@ -2,7 +2,10 @@
 //! for its next life. Both the timer and the lane positions must stand still.
 use super::*;
 use crate::test_support::{chicken, clip_of};
-use engine_core::test_support::DrawCommand;
+use engine_core::{
+    players::{Outfit, Roster, Seat},
+    test_support::{zap_and_boo, DrawCommand, SavedPlayers},
+};
 use KeyCode::*;
 type Run = GameHarness<FroggerGame>;
 
@@ -33,36 +36,20 @@ fn sheets(run: &mut Run, look: &(u32, WornSprites)) -> Vec<String> {
     names
 }
 
-fn change(run: &mut Run, index: usize, feather: bool, gear: KeyCode, save: bool) {
-    run.tap(Escape);
-    run.tap(ArrowDown);
-    run.tap(Enter);
+/// From a match, pause and pick from a player's Profile screen.
+fn change(run: &mut Run, index: usize, picks: &[[&str; 2]]) {
+    for key in [Escape, ArrowDown, Enter] {
+        run.tap(key);
+    }
     assert!(run.game().wardrobe.as_ref().unwrap().is_open());
-    let coop = run.game().mode == GameMode::TwoPlayerCoop;
-    if coop {
-        if index == 1 {
-            run.tap(ArrowRight);
-        }
-        run.tap(ArrowDown);
-    }
-    if feather {
-        run.tap(ArrowRight);
-    }
-    run.tap(ArrowDown);
-    run.tap(gear);
-    if save {
-        for _ in 0..3 + usize::from(coop) {
-            run.tap(ArrowUp);
-        }
-        run.tap(Enter);
-        if run.game().wardrobe.as_ref().unwrap().is_open() {
-            run.tap(Enter);
-        }
-    } else {
-        run.tap(Escape);
-    }
+    let seat = (run.game().mode == GameMode::TwoPlayerCoop).then_some([Seat::One, Seat::Two][index]);
+    run.dress_on_player_screen(seat, picks);
     assert!(run.game().pause.is_active());
     assert!(!run.game().wardrobe.as_ref().unwrap().is_open());
+}
+
+fn with_players(run: &mut Run, roster: Roster) {
+    run.context(|game, ctx| game.wardrobe = Some(crate::wardrobe::load_for_roster(ctx, &game.sheets.chickens[0].sheet, roster)));
 }
 
 #[test]
@@ -93,7 +80,7 @@ fn the_gear_changes_mid_hop_without_a_second_hop_or_time_passing() {
     let bare = look(&run, 1);
     let first = look(&run, 0);
     assert_ne!(first, bare);
-    change(&mut run, 1, true, ArrowLeft, true);
+    change(&mut run, 1, &[["Look", "Speckled"], ["Hat", "Bowler"]]);
     assert_eq!(state(&run), before);
     let cap = look(&run, 1);
     assert_ne!(cap, bare);
@@ -105,10 +92,7 @@ fn the_gear_changes_mid_hop_without_a_second_hop_or_time_passing() {
         assert_eq!(sprite(&run, icon).offset, Vec2::ZERO, "it stays in its row");
     }
     run.tap(Escape);
-    change(&mut run, 1, false, ArrowRight, false);
-    assert_eq!(look(&run, 1), cap);
-    run.tap(Escape);
-    change(&mut run, 1, false, ArrowRight, true);
+    change(&mut run, 1, &[["Hat", "Usual"]]);
     assert_ne!(look(&run, 1), cap);
     assert_eq!(run.game().sheets.chickens[1].sheet.path, CHICKEN_ROUND.path);
     assert_eq!(look(&run, 1), first);
@@ -116,7 +100,7 @@ fn the_gear_changes_mid_hop_without_a_second_hop_or_time_passing() {
 
 #[test]
 fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
-    use engine_core::players::{GearSlot, Outfit, Roster, Seat};
+    use engine_core::players::GearSlot;
     let mut run = title_harness();
     let mut roster = Roster::default();
     let mut draft = roster.players().clone();
@@ -159,7 +143,7 @@ fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
 fn each_nest_keeps_the_arriving_hat_until_round_clear() {
     let mut run = harness(GameMode::SinglePlayer, ChaosMode::Normal);
     let bare = look(&run, 0);
-    change(&mut run, 0, false, ArrowRight, true);
+    change(&mut run, 0, &[["Hat", "Chef hat"]]);
     let chef = look(&run, 0);
     assert_ne!(chef, bare);
     run.tap(Escape);
@@ -167,7 +151,7 @@ fn each_nest_keeps_the_arriving_hat_until_round_clear() {
     let seated = run.game().seated[0].unwrap();
     assert_eq!(look_of(&run, seated), chef);
     let score = run.game().score;
-    change(&mut run, 0, false, ArrowRight, true);
+    change(&mut run, 0, &[["Hat", "Eggshell"]]);
     let shell = look(&run, 0);
     assert!(![&chef, &bare].contains(&&shell));
     assert_eq!(run.game().homes, [true, false, false, false, false]);
@@ -197,7 +181,7 @@ fn changing_hats_while_hidden_does_not_restore_a_lost_life_or_end_the_wait() {
     let actor = chicken(&run, 0);
     let bare = look(&run, 0);
     let wait = run.game().chickens[0].respawn_timer;
-    change(&mut run, 0, false, ArrowRight, true);
+    change(&mut run, 0, &[["Hat", "Chef hat"]]);
     let chef = look(&run, 0);
     assert_ne!(chef, bare);
     assert_eq!(run.game().chickens[0].respawn_timer, wait);
@@ -245,15 +229,12 @@ fn the_pirate_score_uses_its_own_face_while_seat_numbers_keep_the_body_face() {
 #[test]
 fn an_idle_remote_taking_over_seat_two_cancels_the_draft_and_removes_that_seat() {
     let mut run = harness(GameMode::TwoPlayerCoop, ChaosMode::Normal);
-    for key in [Escape, ArrowDown, Enter, ArrowRight] {
+    for key in [Escape, ArrowDown, Enter] {
         run.tap(key);
     }
-    let shows = |run: &Run, word: &str| {
-        run.ui_commands().iter().any(
-            |command| matches!(command, DrawCommand::Text { data, .. } if data.text.contains(word)),
-        )
-    };
-    assert!(shows(&run, "Barred") && shows(&run, "Seat"));
+    for name in ["Player 2 (P2)", "Look", "Speckled"] {
+        run.choose_on_player_screen(name);
+    }
     run.step(
         FRAME,
         &[InputEvent::RemotePlayerUpdated {
@@ -267,11 +248,9 @@ fn an_idle_remote_taking_over_seat_two_cancels_the_draft_and_removes_that_seat()
     assert!(!run.game().wardrobe.as_ref().unwrap().is_open());
     run.tap(Enter);
     assert!(run.game().wardrobe.as_ref().unwrap().is_open());
-    assert!(shows(&run, "Speckled"));
-    assert!(!shows(&run, "Seat"));
-    run.tap(ArrowRight);
-    assert!(shows(&run, "Barred"));
-    assert!(!shows(&run, "Seat"));
+    // Only one player is asked about now, whose bird the other's draft did not touch.
+    run.dress_on_player_screen(None, &[["Look", "Barred"]]);
+    assert_eq!(run.game().sheets.chickens[0].sheet.path, CHICKEN_TALL.path);
 }
 
 /// The game on a copy of its assets that lacks `missing`.
@@ -341,4 +320,70 @@ fn a_missing_barred_bird_still_allows_two_numbered_guests() {
     for seat in ["P1", "P2"] {
         assert_eq!(seat_fonts(&run, seat).len(), 2, "timer and bird for {seat}");
     }
+}
+
+#[test]
+fn a_first_match_waits_for_the_creator_and_saved_players_just_load() {
+    let saved = SavedPlayers::new("chicken-coop");
+    let launch = || {
+        let mut run = title_harness();
+        with_players(&mut run, saved.roster());
+        for key in [ArrowDown, Enter, Enter] {
+            run.tap(key);
+        }
+        run
+    };
+    let mut run = launch();
+    assert!(run.player_screen_is_open());
+    assert!(matches!(run.game().state, GameState::ModeSelect { .. }));
+    run.tap(Escape);
+    assert!(matches!(run.game().state, GameState::ModeSelect { .. }), "leaving starts nothing");
+    run.tap(Enter);
+    assert!(run.press_through_the_creator() > 2);
+    assert_eq!(run.game().state, GameState::Playing);
+    assert_eq!(launch().game().state, GameState::Playing);
+}
+
+#[test]
+fn players_go_by_their_codes_and_colors_on_every_screen() {
+    let mut run = title_harness();
+    with_players(&mut run, zap_and_boo([Outfit::new("barred", None), Outfit::new("speckle", None)]));
+    run.step(FRAME, &[]);
+    assert_eq!(run.texts_naming_a_seat(), [""; 0]);
+    for key in [ArrowDown, Enter, Enter] {
+        run.tap(key);
+    }
+    for label in ["ZAP", "BOO"] {
+        assert!(run.draws_text(label), "{label}");
+    }
+    assert_eq!(run.context(|_, ctx| ctx.identities.color(PlayerId::P2).id()), "mint");
+    assert_eq!(run.texts_naming_a_seat(), [""; 0]);
+    assert_eq!(run.game().sheets.chickens[0].sheet.path, CHICKEN_TALL.path);
+}
+
+#[test]
+fn everything_listed_can_be_worn() {
+    let listing = FroggerGame::default().list_wardrobe();
+    assert_eq!(listing.looks.len(), 2);
+    let mut run = title_harness();
+    run.context(|game, ctx| game.open_players(ctx, engine_core::players_menu::Entry::Title));
+    run.step(FRAME, &[]);
+    run.choose_on_player_screen("Continue");
+    for look in &listing.looks {
+        run.choose_on_player_screen("Look");
+        run.choose_on_player_screen(look.choice.label);
+        for (gear, _) in &look.gear {
+            let slot = listing.rules.slots.iter().find(|slot| slot.gear.contains(&gear.id)).expect("a slot");
+            run.choose_on_player_screen(slot.name.label);
+            run.choose_on_player_screen(gear.label);
+        }
+    }
+}
+
+#[test]
+fn the_wardrobe_the_site_reads_can_be_written() {
+    let folder = std::env::temp_dir().join(format!("frogger-wardrobe-{}", std::process::id()));
+    let written = FroggerGame::default().list_wardrobe().write(&folder.join("wardrobe.json"), &crate::test_support::asset_base(), &Strings::default());
+    std::fs::remove_dir_all(&folder).ok();
+    written.expect("every listed sheet and clip");
 }

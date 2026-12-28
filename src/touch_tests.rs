@@ -26,7 +26,7 @@ fn the_enlarged_title_opens_players_and_menu_cancels() {
             assert!(bounds.left() >= 0. && bounds.right() <= ctx.window_size.x);
             assert!(bounds.top() >= 0. && bounds.bottom() <= ctx.window_size.y);
         });
-        harness.tap_window(drawn_at(&harness, "Players"));
+        harness.tap_window(drawn_at(&harness, "Profile"));
         harness.steps(3, FRAME);
         assert!(harness.game().wardrobe.as_ref().unwrap().is_open());
         harness.context(|_, ctx| {
@@ -51,7 +51,7 @@ fn touch_pause_shows_players_without_the_keyboard_hint() {
         harness.tap_control(GameAction::Menu);
         harness.steps(3, FRAME);
         assert!(harness.game().pause.is_active());
-        assert!(harness.draws_text("Players"));
+        assert!(harness.draws_text("Profile"));
         assert!(!harness.draws_text(&hint));
         harness.tap_control(GameAction::Menu);
         assert!(!harness.game().pause.is_active());

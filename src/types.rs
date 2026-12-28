@@ -478,7 +478,7 @@ impl Default for FroggerGame {
             deaths_this_round: 0,
             fills_this_round: [0; 2],
             total_homes: 0,
-            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()).with_players(),
+            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()).with_profile(),
             wardrobe: None,
             player_font: Default::default(),
             settings_menu: SettingsMenu::new(crate::menu::settings_descriptor()),

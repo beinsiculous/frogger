@@ -47,7 +47,7 @@ impl FroggerGame {
         }
         if count == 2 {
             let labels = plates(lanes, centers).map(|label| label.map(|area| board.rect(area)));
-            markers::draw(ctx.ui, labels);
+            markers::draw_seats(ctx.ui, labels, ctx.identities);
         }
     }
 }
