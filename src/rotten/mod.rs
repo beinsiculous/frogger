@@ -23,7 +23,7 @@ use crate::music::Moment;
 use crate::spawning;
 use crate::types::*;
 use sim::*;
-use view::RottenCast;
+use view::{RottenArt, RottenCast};
 
 /// How long a result stays up before a press may start the next match, so a hop meant for the
 /// last basket does not skip it.
@@ -40,6 +40,8 @@ pub(crate) struct RottenMode {
 struct RottenMatch {
     rules: Rotten,
     cast: RottenCast,
+    /// Who won and what everyone was called, once the match is over.
+    result: Option<PartyResult>,
     seconds_since_result: f32,
 }
 
@@ -66,23 +68,27 @@ fn player(seat: usize) -> PlayerId {
     PlayerId(seat as u8)
 }
 
-/// What a phone that arrives, or returns, is told: what it is now, or how the match it missed ended.
-fn arrival_cue(guest: PlayerId, rules: &Rotten, has_lapsed: bool) -> RoomCue {
-    match &rules.winners {
-        Some(winners) => result_cue(guest, &winners.iter().copied().map(player).collect::<Vec<_>>()),
-        None if !has_lapsed && rules.chicken(guest.index()).is_some() => seat_cue(guest, "Chicken"),
-        None => seat_cue(guest, "Rotten Egg"),
+/// What a phone that arrives, returns or is known by something new is told: what it is now, or how
+/// the match it missed ended.
+fn arrival_cue(identities: &SeatIdentities, guest: PlayerId, playing: &RottenMatch, has_lapsed: bool) -> RoomCue {
+    match &playing.result {
+        Some(result) => result.cue(identities, guest),
+        None if !has_lapsed && playing.rules.chicken(guest.index()).is_some() => identities.room_cue(guest, "Chicken"),
+        None => identities.room_cue(guest, "Rotten Egg"),
     }
 }
 
 impl FroggerGame {
     pub(crate) fn start_rotten(&mut self, ctx: &mut GameContext) {
         self.leave_rotten_match(ctx.world);
+        // The creator may have stood over the lobby while people came and went.
+        self.rotten.seats.update(ctx.input, ctx.players, false);
         if !self.rotten.can_start() {
             // A room that emptied after the last match fills up again in the lobby.
             self.state = GameState::ModeSelect { selection: 0 };
             return;
         }
+        self.seat_players(ctx);
         let seats: Vec<usize> = self.rotten.seats.present().map(PlayerId::index).collect();
         let rules = Rotten::new(&seats, self.chaos_mode, self.rotten.match_number);
         self.rotten.match_number = self.rotten.match_number.wrapping_add(1);
@@ -91,16 +97,24 @@ impl FroggerGame {
         self.lanes = LANES.iter().map(|&def| spawning::spawn_lane(ctx.world, &self.sheets, def, self.chaos_mode, 0.0)).collect();
         let mut cast = RottenCast::spawn(ctx.world, &self.sheets, &rules);
         cast.lay_baskets(ctx.world, &self.sheets, &self.board_maps, &rules);
-        cast.follow(ctx.world, &rules, self.music.since_beat);
-        self.rotten.playing = Some(RottenMatch { rules, cast, seconds_since_result: 0.0 });
+        self.rotten.playing = Some(RottenMatch { rules, cast, result: None, seconds_since_result: 0.0 });
+        self.show_rotten(ctx);
 
         self.apply_theme(ctx.world);
         self.state = GameState::Rotten;
         self.rotten.seats.clear_lapses();
         self.music.game.restart(ctx);
-        for guest in self.rotten.seats.present() {
-            ctx.emit_room_cue(&seat_cue(guest, "Chicken"));
+        for guest in self.rotten.seats.tell_everyone(ctx.identities) {
+            ctx.emit_room_cue(&ctx.identities.room_cue(guest, "Chicken"));
         }
+    }
+
+    /// Draw the match as the rules have it, everyone in what they wear. Nothing with no match on.
+    pub(crate) fn show_rotten(&mut self, ctx: &mut GameContext) {
+        let Some(playing) = &mut self.rotten.playing else { return };
+        let identities = PartyResult::shown(&playing.result, ctx.identities);
+        let art = RottenArt { sheets: &self.sheets, wardrobe: self.wardrobe.as_ref(), identities };
+        playing.cast.follow(ctx.world, &art, &playing.rules, self.music.since_beat);
     }
 
     /// Put the mode away and let its local partner go. Safe with no match on.
@@ -121,13 +135,14 @@ impl FroggerGame {
             self.reset_to_title(ctx);
             return;
         };
-        for guest in self.rotten.seats.just_connected() {
-            ctx.emit_room_cue(&arrival_cue(guest, &playing.rules, self.rotten.seats.has_lapsed(guest)));
+        for guest in self.rotten.seats.to_tell(ctx.identities) {
+            ctx.emit_room_cue(&arrival_cue(ctx.identities, guest, playing, self.rotten.seats.has_lapsed(guest)));
         }
-        let is_over = playing.rules.winners.is_some();
+        let is_over = playing.result.is_some();
         if is_over {
             self.update_rotten_result(ctx);
         } else if self.pause_holds(ctx) {
+            self.show_rotten(ctx);
             return;
         }
 
@@ -141,11 +156,11 @@ impl FroggerGame {
                 playing.cast.lay_baskets(ctx.world, &self.sheets, &self.board_maps, &playing.rules);
             }
         }
-        playing.cast.follow(ctx.world, &playing.rules, self.music.since_beat);
         let play_time = playing.rules.play_time;
         for (lane, xs) in self.lanes.iter_mut().zip(&playing.rules.lanes) {
             lane.xs.clone_from(xs);
         }
+        self.show_rotten(ctx);
         self.sync_lanes(ctx.world, play_time);
         crate::board::animate(ctx.world, &self.board_maps, &self.sheets, play_time);
         for event in events {
@@ -154,12 +169,13 @@ impl FroggerGame {
         if is_over {
             return;
         }
-        let Some(playing) = &self.rotten.playing else { return };
+        let Some(playing) = &mut self.rotten.playing else { return };
         if let Some(winners) = &playing.rules.winners {
-            let winners: Vec<PlayerId> = winners.iter().copied().map(player).collect();
-            for cue in result_cues(&self.rotten.seats, &winners) {
+            let result = PartyResult::new(ctx.identities, winners.iter().copied().map(player));
+            for cue in result.cues(ctx.identities, &self.rotten.seats) {
                 ctx.emit_room_cue(&cue);
             }
+            playing.result = Some(result);
         }
     }
 
@@ -216,7 +232,7 @@ impl FroggerGame {
             RottenEvent::TurnedRotten { seat } => {
                 ctx.emit_room_cue(&RoomCue::haptic(player(seat), "eliminate"));
                 if player(seat) != PlayerId::P1 {
-                    ctx.emit_room_cue(&seat_cue(player(seat), "Rotten Egg"));
+                    ctx.emit_room_cue(&ctx.identities.room_cue(player(seat), "Rotten Egg"));
                 }
             }
             RottenEvent::RoundLaid => self.music.play(ctx, Moment::Clear),

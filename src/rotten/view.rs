@@ -3,7 +3,7 @@
 
 use engine_core::prelude::*;
 
-use super::player;
+use super::{player, RottenMatch};
 use super::sim::*;
 use crate::board::Terrain;
 use crate::constants::*;
@@ -12,6 +12,7 @@ use crate::gameplay::poses::{headbang_pose, write_pose};
 use crate::hud::Board;
 use crate::spawning;
 use crate::types::*;
+use crate::wardrobe::{dress, Bird};
 
 /// The colored pad each chicken stands on: over the lanes and the baskets, under the chicken.
 const PAD_DEPTH: f32 = 0.5;
@@ -19,8 +20,8 @@ const PAD_SIZE: Vec2 = Vec2::new(40.0, 10.0);
 /// How far under a chicken's middle its pad lies.
 const PAD_DROP: f32 = 18.0;
 const BADGE_TEXT: f32 = 12.0;
-/// How far over a chicken's or an egg's middle its badge floats.
-const BADGE_LIFT: f32 = 26.0;
+/// How far over a chicken's or an egg's middle its badge floats: clear of the tallest hat.
+const BADGE_LIFT: f32 = 30.0;
 const HUD_TEXT: f32 = 14.0;
 /// The row of badges, below the board.
 const HUD_ROW_Y: f32 = WIN_H - BAND + 22.0;
@@ -32,27 +33,46 @@ const EGG_SPOT: Color = Color::new(0.47, 0.62, 0.25, 1.0);
 const FADED: Color = Color::new(0.6, 0.58, 0.65, 1.0);
 const CREAM: Color = Color::new(1.0, 0.96, 0.82, 1.0);
 
+/// What everyone in the match is drawn with.
+pub(super) struct RottenArt<'a> {
+    pub(super) sheets: &'a Sheets,
+    pub(super) wardrobe: Option<&'a engine_core::players_menu::Wardrobe<Bird>>,
+    pub(super) identities: &'a SeatIdentities,
+}
+
+impl RottenArt<'_> {
+    /// The player's own bird, or one of the two as they come, turn about.
+    fn bird(&self, seat: usize) -> &Bird {
+        let own = self.wardrobe.and_then(|wardrobe| wardrobe.worn_by(player(seat), self.identities));
+        own.unwrap_or(&self.sheets.plain_chickens[seat % 2])
+    }
+
+    fn pad_color(&self, seat: usize) -> Vec4 {
+        let color = self.identities.color(player(seat)).color();
+        Vec4::new(color.r, color.g, color.b, 1.0)
+    }
+}
+
 /// The entities of one match that the classic board does not already own.
 pub(super) struct RottenCast {
     pub(super) chickens: [Option<EntityId>; MAX_PARTY_SEATS],
-    pads: [Option<EntityId>; MAX_PARTY_SEATS],
+    pub(super) pads: [Option<EntityId>; MAX_PARTY_SEATS],
+    /// The build of the bird in each seat: the tall one sits deeper in a basket.
+    builds: [&'static SheetSpec; MAX_PARTY_SEATS],
     baskets: Vec<EntityId>,
 }
 
 impl RottenCast {
+    /// The entities, plain until [`follow`](Self::follow) dresses them.
     pub(super) fn spawn(world: &mut World, sheets: &Sheets, rules: &Rotten) -> Self {
-        let mut cast = Self { chickens: [None; MAX_PARTY_SEATS], pads: [None; MAX_PARTY_SEATS], baskets: Vec::new() };
+        let mut cast = Self { chickens: [None; MAX_PARTY_SEATS], pads: [None; MAX_PARTY_SEATS], builds: [&CHICKEN_ROUND; MAX_PARTY_SEATS], baskets: Vec::new() };
         for seat in rules.racers() {
-            // The two chickens there is art for, turn about; color and number tell the rest apart.
-            cast.chickens[seat] = Some(spawning::spawn_chicken(world, &sheets.plain_chickens[seat % 2], seat % 2));
-            let color = seat_color(player(seat));
-            let mut sprite = Sprite::new(sheets.white).with_depth(PAD_DEPTH);
-            sprite.color = Vec4::new(color.r, color.g, color.b, 1.0);
+            cast.chickens[seat] = Some(spawning::spawn_chicken(world, &sheets.plain_chickens[0], seat));
             let pad = world
                 .spawn()
-                .with(Name::new(format!("Pad {}", seat_label(player(seat)))))
+                .with(Name::new(format!("Pad {}", seat + 1)))
                 .with(Transform2D::from_parts(Vec2::ZERO, 0.0, PAD_SIZE / RENDER_UNIT))
-                .with(sprite)
+                .with(Sprite::new(sheets.white).with_depth(PAD_DEPTH))
                 .id();
             cast.pads[seat] = Some(pad);
         }
@@ -91,8 +111,16 @@ impl RottenCast {
     }
 
     /// Draw every chicken and basket where the rules say it is. The eggs are drawn with the badges.
-    pub(super) fn follow(&self, world: &mut World, rules: &Rotten, since_beat: f32) {
+    pub(super) fn follow(&mut self, world: &mut World, art: &RottenArt<'_>, rules: &Rotten, since_beat: f32) {
         for seat in 0..MAX_PARTY_SEATS {
+            if let Some(entity) = self.chickens[seat] {
+                let bird = art.bird(seat);
+                self.builds[seat] = bird.spec;
+                dress(world, entity, bird, bird.spec.sprite_offset());
+            }
+            if let Some(sprite) = self.pads[seat].and_then(|pad| world.get_mut::<Sprite>(pad)) {
+                sprite.color = art.pad_color(seat);
+            }
             let chicken = rules.chicken(seat).filter(|chicken| chicken.respawn_in <= 0.0);
             for (entity, drop) in [(self.chickens[seat], 0.0), (self.pads[seat], PAD_DROP)] {
                 let Some(entity) = entity else { continue };
@@ -100,7 +128,7 @@ impl RottenCast {
                     sprite.visible = chicken.is_some();
                 }
                 if let (Some(chicken), Some(transform)) = (chicken, world.get_mut::<Transform2D>(entity)) {
-                    transform.position = drawn_at(chicken, seat) - Vec2::new(0.0, drop);
+                    transform.position = drawn_at(chicken, self.builds[seat]) - Vec2::new(0.0, drop);
                 }
             }
             if let (Some(chicken), Some(entity)) = (chicken, self.chickens[seat]) {
@@ -133,18 +161,14 @@ impl RottenCast {
 }
 
 /// Where a chicken is drawn: on its tile, or on the straw of its basket.
-fn drawn_at(chicken: &Chicken, seat: usize) -> Vec2 {
+fn drawn_at(chicken: &Chicken, build: &SheetSpec) -> Vec2 {
     match chicken.basket {
         Some(_) => {
             let nest = Vec2::new(chicken.x, NEST_Y);
-            spawning::composition_at(nest, [&CHICKEN_ROUND, &CHICKEN_TALL][seat % 2])
+            spawning::composition_at(nest, build)
         }
         None => chicken.position(),
     }
-}
-
-fn names(seats: &[usize]) -> String {
-    seats.iter().map(|&seat| seat_label(player(seat))).collect::<Vec<_>>().join(", ")
 }
 
 impl FroggerGame {
@@ -157,7 +181,7 @@ impl FroggerGame {
             .replace("{p2_left}", &binding(GameAction::MoveLeft))
             .replace("{p2_right}", &binding(GameAction::MoveRight));
         let wait = ctx.strings.tr(if self.rotten.can_start() { "rotten.rule" } else { "rotten.wait" }).to_string();
-        draw_party_lobby(ctx.ui, ctx.window_size, ctx.touch.menu_scale(), &self.rotten.seats, [&join, &wait], self.player_font.handle());
+        draw_party_lobby(ctx.ui, ctx.window_size, ctx.touch.menu_scale(), &self.rotten.seats, ctx.identities, [&join, &wait], self.player_font.handle());
     }
 
     pub(crate) fn draw_rotten(&self, ctx: &mut GameContext) {
@@ -169,20 +193,27 @@ impl FroggerGame {
         for egg in (0..MAX_PARTY_SEATS).filter_map(|seat| rules.egg(seat)) {
             draw_egg(ctx.ui, camera.world_to_screen(egg.position()), camera.zoom, egg.splat_for > 0.0);
         }
-        for seat in 0..MAX_PARTY_SEATS {
+        for (seat, build) in playing.cast.builds.iter().enumerate() {
             let at = match (rules.chicken(seat), rules.egg(seat)) {
-                (Some(chicken), _) if chicken.respawn_in <= 0.0 => drawn_at(chicken, seat),
+                (Some(chicken), _) if chicken.respawn_in <= 0.0 => drawn_at(chicken, build),
                 (_, Some(egg)) => egg.position(),
                 _ => continue,
             };
             // A seated chicken's badge would sit on the round's line, so it hangs below instead.
             let is_seated = rules.chicken(seat).is_some_and(|chicken| chicken.basket.is_some());
             let lift = if is_seated { -BADGE_LIFT } else { BADGE_LIFT };
-            draw_seat_badge(ctx.ui, camera.world_to_screen(at + Vec2::new(0.0, lift)), player(seat), BADGE_TEXT * camera.zoom, self.player_font.handle());
+            let badge = PartyResult::shown(&playing.result, ctx.identities).badge(player(seat));
+            let size = BADGE_TEXT * camera.zoom;
+            let half = badge_size(ctx.ui, &badge.label, size, self.player_font.handle()).x / 2.0;
+            // At the board's edge a wide badge would be cut off.
+            let (left, right) = (board.point(Vec2::ZERO).x + half, board.point(Vec2::new(WIN_W, 0.0)).x - half);
+            let mut center = camera.world_to_screen(at + Vec2::new(0.0, lift));
+            center.x = center.x.clamp(left, right.max(left));
+            draw_seat_badge(ctx.ui, center, &badge, size, self.player_font.handle());
         }
-        self.draw_rotten_hud(ctx, board, rules);
-        if let Some(winners) = &rules.winners {
-            self.draw_rotten_result(ctx, rules, winners);
+        self.draw_rotten_hud(ctx, board, playing);
+        if let Some(result) = &playing.result {
+            self.draw_rotten_result(ctx, playing, result);
         }
         if self.pause.is_active() {
             self.draw_pause(ctx);
@@ -190,7 +221,9 @@ impl FroggerGame {
     }
 
     /// The round, the open baskets and the clock on top; everyone's badge and what they are below.
-    fn draw_rotten_hud(&self, ctx: &mut GameContext, board: Board, rules: &Rotten) {
+    fn draw_rotten_hud(&self, ctx: &mut GameContext, board: Board, playing: &RottenMatch) {
+        let rules = &playing.rules;
+        let identities = PartyResult::shown(&playing.result, ctx.identities);
         let line = ctx
             .strings
             .tr("rotten.round")
@@ -206,7 +239,7 @@ impl FroggerGame {
         let first = (WIN_W - step * (here.len() as f32 - 1.0)) / 2.0;
         for (index, &seat) in here.iter().enumerate() {
             let center = board.point(Vec2::new(first + step * index as f32 - 14.0, HUD_ROW_Y));
-            let badge = draw_seat_badge(ctx.ui, center, player(seat), HUD_TEXT * zoom, self.player_font.handle());
+            let badge = draw_seat_badge(ctx.ui, center, &identities.badge(player(seat)), HUD_TEXT * zoom, self.player_font.handle());
             let beside = Vec2::new(badge.x + badge.width + 16.0 * zoom, center.y);
             match (rules.chicken(seat), &rules.players[seat]) {
                 (Some(chicken), _) if chicken.basket.is_some() => {
@@ -244,15 +277,16 @@ impl FroggerGame {
         }
     }
 
-    fn draw_rotten_result(&self, ctx: &mut GameContext, rules: &Rotten, winners: &[usize]) {
+    fn draw_rotten_result(&self, ctx: &mut GameContext, playing: &RottenMatch, result: &PartyResult) {
+        let rules = &playing.rules;
         let text = |key: &str| ctx.strings.tr(key).to_string();
-        let title = match winners {
-            [seat] => text("rotten.wins").replace("{n}", &(seat + 1).to_string()),
+        let title = match rules.winners.as_deref().unwrap_or_default() {
+            &[seat] => text("rotten.wins").replace("{player}", &result.label(player(seat))),
             _ => text("rotten.nobody"),
         };
         let most = match rules.most_rotten() {
             (0, _) => text("rotten.no_hits"),
-            (hits, seats) => text("rotten.most").replace("{names}", &names(&seats)).replace("{hits}", &hits.to_string()),
+            (hits, seats) => text("rotten.most").replace("{names}", &seats.iter().map(|&seat| result.label(player(seat))).collect::<Vec<_>>().join(", ")).replace("{hits}", &hits.to_string()),
         };
         let again = match ctx.touch.label(GameAction::Action1) {
             Some(button) => text("touch.again").replace("{button}", button),
@@ -261,11 +295,23 @@ impl FroggerGame {
         let hint = text(ctx.touch.wording("over.hint", "touch.over_hint"));
         let style = self.menu_style();
         let panel = MenuPanel::new(&title, ctx.game_ui_bounds().center(), 440.0, 2 + usize::from(rules.closest_stayed_in)).scaled(ctx.touch.menu_scale());
-        let mut y = panel.begin(ctx.ui, &style);
-        if rules.closest_stayed_in {
-            y = panel.line(ctx.ui, y, &text("rotten.closest"), &style);
+        let closest = rules.closest_stayed_in.then(|| text("rotten.closest"));
+        // Pirate's own font draws some letters of a code as others, so a line that names someone is
+        // in the plain one.
+        let mut y = 0.0;
+        let mut begin = |ctx: &mut GameContext| y = panel.begin(ctx.ui, &style);
+        match rules.winners.as_deref() {
+            Some([_]) => self.player_font.draw(ctx, begin),
+            _ => begin(ctx),
         }
-        y = panel.line(ctx.ui, y, &most, &style);
+        let mut line = |ctx: &mut GameContext| y = panel.line(ctx.ui, y, &most, &style);
+        match rules.most_rotten() {
+            (0, _) => line(ctx),
+            _ => self.player_font.draw(ctx, line),
+        }
+        if let Some(closest) = &closest {
+            y = panel.line(ctx.ui, y, closest, &style);
+        }
         panel.line(ctx.ui, y, &again, &style);
         panel.hint(ctx.ui, &hint, &style);
     }

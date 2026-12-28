@@ -137,7 +137,7 @@ fn a_result_names_the_winner_and_the_most_rotten_and_the_host_plays_on() {
     party.players[1].as_mut().unwrap().hits = 3;
     party.winners = Some(vec![2]);
     harness.steps(70, FRAME);
-    assert!(harness.draws_text("PLAYER 3 WINS"));
+    assert!(harness.draws_text("P3 WINS"));
     assert!(harness.draws_text("Most Rotten: P2 (hits: 3)"));
     harness.tap_remote(PlayerId(1), REMOTE_ACTION_1);
     assert!(rules(&mut harness).winners.is_some(), "a guest does not restart it");
@@ -161,37 +161,122 @@ fn leaving_leaves_nothing_behind_and_saves_nothing() {
 
 #[test]
 fn an_arriving_phone_is_told_what_it_is_or_how_it_ended() {
-    let mut party = Rotten::new(&[0, 1, 2], ChaosMode::Normal, 0);
-    let role = |party: &Rotten, seat: u8| format!("{:?}", super::arrival_cue(PlayerId(seat), party, false));
-    assert!(role(&party, 1).contains("Chicken"));
-    assert!(role(&party, 5).contains("Rotten Egg"));
-    party.winners = Some(vec![1]);
-    assert!(role(&party, 1).contains("You win!"));
+    let mut harness = in_a_race(&[1, 2]);
+    let role = |harness: &GameHarness<FroggerGame>, seat: u8| {
+        let playing = harness.game().rotten.playing.as_ref().expect("a match is on");
+        format!("{:?}", super::arrival_cue(&SeatIdentities::default(), PlayerId(seat), playing, false))
+    };
+    assert!(role(&harness, 1).contains("Chicken"));
+    assert!(role(&harness, 5).contains("Rotten Egg"));
+    rules(&mut harness).winners = Some(vec![1]);
+    harness.step(FRAME, &[]);
+    assert!(role(&harness, 1).contains("You win!"));
+    assert!(role(&harness, 5).contains("P2 wins"));
 }
 
-/// The outfits are for the one- and two-player modes: the pause menu has no row for them here, so
-/// its second row is Settings.
-#[test]
-fn a_pause_offers_no_outfits_and_everyone_keeps_the_plain_art() {
-    let mut harness = lobby(&[1, 2]);
-    // Players who took off even what their birds come with.
-    for bird in &mut harness.game_mut().sheets.chickens {
-        bird.worn = WornSprites::default();
-    }
-    harness.tap(KeyCode::Enter);
-    assert_eq!(harness.game().state, GameState::Rotten);
-    let birds = harness.game().rotten.playing.as_ref().expect("a match is on").cast.chickens;
-    let plain = harness.game().sheets.plain_chickens.each_ref().map(|bird| (bird.sheet.texture.id, bird.worn.clone()));
-    assert_ne!(plain[0].0, plain[1].0);
-    assert!(plain.iter().all(|(_, worn)| worn.into_iter().count() == 2), "its studs and its crest");
+fn identity(code: &str, color: &str, look: &str) -> engine_core::players::PlayerIdentity {
+    engine_core::players::PlayerIdentity::from_text(code, color, look)
+}
+
+/// The bird in `seat` as it is drawn: its sheet, all it wears, and the color of its pad.
+fn dressed(harness: &GameHarness<FroggerGame>, seat: usize) -> (u32, WornSprites, Vec4) {
+    let cast = &harness.game().rotten.playing.as_ref().expect("a match is on").cast;
     let world = harness.world();
-    let shown = |bird: &EntityId| (world.get::<Sprite>(*bird).expect("a chicken is drawn").texture_handle, world.get::<WornSprites>(*bird).expect("dressed").clone());
-    assert_eq!(birds.iter().flatten().map(shown).collect::<Vec<_>>(), [plain[0].clone(), plain[1].clone(), plain[0].clone()]);
+    let (bird, pad) = (cast.chickens[seat].expect("racing"), cast.pads[seat].expect("racing"));
+    (
+        world.get::<Sprite>(bird).expect("drawn").texture_handle,
+        world.get::<WornSprites>(bird).expect("dressed").clone(),
+        world.get::<Sprite>(pad).expect("drawn").color,
+    )
+}
+
+#[test]
+fn guests_race_as_their_own_birds_on_their_own_colors_and_the_rest_as_the_two_plain_ones() {
+    let mut harness = lobby(&[1, 2, 3]);
+    harness.context(|_, ctx| {
+        let look = r#"{"base":"barred","head":"bowler","body":"suit"}"#;
+        assert!(ctx.identities.set_guest(PlayerId(2), identity("em", "lemon", look)));
+    });
+    harness.step(FRAME, &[]);
+    assert!(harness.draws_text("EM") && harness.draws_text("P2"), "the lobby says who is here");
+    harness.tap(KeyCode::Enter);
+    let plain = harness.game().sheets.plain_chickens.each_ref().map(|bird| (bird.sheet.texture.id, bird.worn.clone()));
+    let birds: Vec<_> = (0..4).map(|seat| dressed(&harness, seat)).collect();
+    for seat in [1, 3] {
+        assert_eq!((birds[seat].0, &birds[seat].1), (plain[1].0, &plain[1].1), "seat {seat}");
+    }
+    assert_eq!(birds[2].0, plain[1].0, "the barred bird, in a seat that has the speckled one by default");
+    assert_ne!(birds[2].1, plain[1].1, "in a suit and a bowler");
+    let lemon = PlayerColor::Lemon.color();
+    assert_eq!(birds[2].2, Vec4::new(lemon.r, lemon.g, lemon.b, 1.0));
+    assert!((0..4).all(|one| (0..one).all(|other| birds[one].2 != birds[other].2)), "no two pads of one color");
+    assert!(harness.draws_text("EM"));
+
+    // Changed on the phone while the match runs.
+    harness.context(|_, ctx| {
+        ctx.identities.set_guest(PlayerId(2), identity("em", "lemon", ""));
+    });
+    harness.step(FRAME, &[]);
+    assert_eq!(dressed(&harness, 2).0, plain[0].0);
+}
+
+#[test]
+fn whoever_takes_the_winners_seat_does_not_take_the_winners_bird() {
+    let mut harness = in_a_race(&[1, 2]);
+    let seat = |harness: &mut GameHarness<FroggerGame>, who| {
+        harness.context(|_, ctx| ctx.identities.set_guest(PlayerId(2), who));
+        harness.step(FRAME, &[]);
+    };
+    seat(&mut harness, identity("em", "lemon", r#"{"base":"speckle","head":"chef"}"#));
+    rules(&mut harness).winners = Some(vec![2]);
+    harness.step(FRAME, &[]);
+    let winner = dressed(&harness, 2);
+    seat(&mut harness, identity("jo", "sky", r#"{"base":"barred"}"#));
+    harness.steps(2, FRAME);
+    assert_eq!(dressed(&harness, 2), winner);
+    assert!(harness.draws_text("EM") && !harness.draws_text("JO"));
+}
+
+/// Someone changes on a phone while the host has the match paused.
+#[test]
+fn a_change_shows_on_a_paused_board_too() {
+    let mut harness = in_a_race(&[1, 2]);
+    harness.tap(KeyCode::Escape);
+    let before = dressed(&harness, 2).2;
+    harness.context(|_, ctx| ctx.identities.set_guest(PlayerId(2), identity("em", "lemon", "")));
+    harness.step(FRAME, &[]);
+    assert_ne!(dressed(&harness, 2).2, before);
+}
+
+/// The match stands still while the host changes, but the room does not.
+#[test]
+fn whoever_leaves_while_the_host_changes_outfit_comes_back_as_an_egg() {
+    let mut harness = in_a_race(&[1, 2, 3]);
     harness.tap(KeyCode::Escape);
     harness.tap(KeyCode::ArrowDown);
     harness.tap(KeyCode::Enter);
-    assert!(harness.game().pause.settings_open());
-    assert!(!harness.game().wardrobe.as_ref().expect("the outfits load").is_open());
+    let is_open = |harness: &GameHarness<FroggerGame>| harness.game().wardrobe.as_ref().expect("the outfits load").is_open();
+    assert!(is_open(&harness));
+    harness.step(FRAME, &[guests(&[1, 2])]);
+    harness.steps(((PARTY_SEAT_GRACE_SECONDS + 0.5) / FRAME) as usize, FRAME);
+    harness.step(FRAME, &[guests(&[1, 2, 3])]);
+    while is_open(&harness) {
+        harness.tap(KeyCode::Escape);
+    }
+    harness.tap(KeyCode::Escape);
+    harness.steps(3, FRAME);
+    assert!(rules(&mut harness).chicken(3).is_none());
+    assert!(rules(&mut harness).chicken(2).is_some(), "who stayed races on");
+}
+
+/// A party's players wear what they chose, so its pause menu has a row for them too.
+#[test]
+fn a_pause_offers_the_profile() {
+    let mut harness = in_a_race(&[1, 2]);
+    harness.tap(KeyCode::Escape);
+    harness.tap(KeyCode::ArrowDown);
+    harness.tap(KeyCode::Enter);
+    assert!(harness.game().wardrobe.as_ref().expect("the outfits load").is_open());
 }
 
 #[cfg(feature = "editor")]

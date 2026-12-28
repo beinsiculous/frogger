@@ -339,7 +339,7 @@ impl DeathCause {
 pub(crate) struct Sheets {
     pub(crate) white: u32,
     pub(crate) chickens: [Bird; 2],
-    /// The two birds as drawn, whatever the players wear: Rotten Egg's.
+    /// The two birds as they come, for those in Rotten Egg who asked for no outfit.
     pub(crate) plain_chickens: [Bird; 2],
     pub(crate) sushi_cart: SpriteSheet,
     pub(crate) donut_cart: SpriteSheet,
