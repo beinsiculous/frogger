@@ -213,7 +213,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
 - The build with the player creator is `/games/chicken-coop/v21/`, with the modelled chickens, so
-  the next game build is v21. The next editor build uses `/playground/frogger/v11/`;
+  the next game build is v22. The next editor build uses `/playground/frogger/v11/`;
   the site's editor is still v10, with the drawn ones. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 
