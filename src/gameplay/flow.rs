@@ -87,7 +87,7 @@ impl FroggerGame {
             let cue = ctx.identities.room_cue(player, "Chicken");
             ctx.emit_room_cue(&RoomCue { seat: seat.0, ..cue });
         }
-        for cue in watching_cues(CLASSIC_SEATS) {
+        for cue in watching_cues(ctx.identities, CLASSIC_SEATS) {
             ctx.emit_room_cue(&cue);
         }
     }

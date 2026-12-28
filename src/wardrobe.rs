@@ -3,7 +3,7 @@
 //! the bird still in play.
 use crate::{
     constants::{CHICKEN_ROUND, CHICKEN_TALL, STARTING_LIVES},
-    types::{FroggerGame, GameMode},
+    types::{FroggerGame, GameMode, GameState},
 };
 use engine_core::{
     players::{GearSlot, Outfit, Roster, Seat},
@@ -158,9 +158,21 @@ pub(crate) fn preview(ui: &mut UIContext, preview: Preview<'_>, bird: &Bird) {
     preview.close_up(ui, BIRD_IN_CELL, bird.spec.cell).draw_dressed(ui, &bird.sheet, &bird.worn, preview.pose.id, bird.spec.cell);
 }
 
+/// Put `bird` and all it wears on a sprite that shows another, without touching the clip it is in.
+pub(crate) fn dress(world: &mut World, entity: EntityId, bird: &Bird, offset: Vec2) {
+    if let Some(sprite) = world.get_mut::<Sprite>(entity) {
+        wear(sprite, &bird.sheet);
+        sprite.offset = offset;
+    }
+    world.add_component(&entity, bird.worn.clone()).ok();
+}
+
 impl FroggerGame {
     pub(crate) fn human_seats(&self) -> [bool; 2] {
-        [true, self.mode == GameMode::TwoPlayerCoop]
+        match self.mode {
+            GameMode::RottenEgg => self.rotten.seats.local_humans(),
+            _ => [true, self.mode == GameMode::TwoPlayerCoop],
+        }
     }
 
     pub(crate) fn open_players(&mut self, ctx: &mut GameContext, entry: Entry) {
@@ -169,11 +181,10 @@ impl FroggerGame {
         }
     }
 
-    /// Start the chosen mode, first asking whoever has no code or color yet. A party asks nobody.
+    /// Start the chosen mode, first asking whoever is at this machine and has no code or color yet.
     pub(crate) fn start_when_players_are_ready(&mut self, ctx: &mut GameContext) {
         let humans = self.human_seats();
-        let is_party = self.mode == GameMode::RottenEgg;
-        if is_party || self.wardrobe.as_mut().is_none_or(|players| players.ready_to_play(ctx, humans)) {
+        if self.wardrobe.as_mut().is_none_or(|players| players.ready_to_play(ctx, humans)) {
             self.start_game(ctx);
         }
     }
@@ -201,17 +212,19 @@ impl FroggerGame {
                 let icons = self.life_icons.chunks(STARTING_LIVES as usize).nth(index).unwrap_or_default();
                 let actor = self.chickens.get(index).and_then(|chicken| chicken.entity);
                 for &entity in icons.iter().chain(&actor) {
-                    if let Some(sprite) = ctx.world.get_mut::<Sprite>(entity) {
-                        wear(sprite, &bird.sheet);
-                        // The two builds have different centers in the same cell.
-                        sprite.offset = if Some(entity) == actor { bird.spec.sprite_offset() } else { Vec2::ZERO };
-                    }
-                    ctx.world.add_component(&entity, bird.worn.clone()).ok();
+                    // The two builds have different centers in the same cell.
+                    let offset = if Some(entity) == actor { bird.spec.sprite_offset() } else { Vec2::ZERO };
+                    dress(ctx.world, entity, bird, offset);
                 }
             }
+            self.show_rotten(ctx);
         }
         if update.begin {
             self.start_game(ctx);
+        }
+        // The match waits while someone changes, but the room does not: whoever leaves now has left.
+        if update.consumed && self.state == GameState::Rotten {
+            self.rotten.seats.update(ctx.input, ctx.players, false);
         }
         update.consumed
     }

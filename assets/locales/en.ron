@@ -146,7 +146,7 @@ LocaleFile(
         "rotten.ready": "Find your chicken! Off in {seconds}",
         "rotten.round_over": "Eggs: up and down change lanes, left and right roll. Get in the way!",
         "rotten.closest": "Time's up with no basket taken. The closest stays in.",
-        "rotten.wins": "PLAYER {n} WINS",
+        "rotten.wins": "{player} WINS",
         "rotten.nobody": "EVERYONE IS ROTTEN",
         "rotten.most": "Most Rotten: {names} (hits: {hits})",
         "rotten.no_hits": "No egg hit anybody.",

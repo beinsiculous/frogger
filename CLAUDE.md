@@ -158,7 +158,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **An egg never kills.** It knocks a chicken back a row, and what the chicken lands on has its say a frame later.
 - A hop at the host's machine waits `HOST_HOP_DELAY_SECONDS` while a guest races, because guests see the board late.
 - **Who holds a seat comes from the engine's `PartySeats`.** Only the host's machine moves the lobby and the result screen; the classic modes and the title hear the first two seats (`CLASSIC_SEATS`).
-- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Profile row: color and number tell eight apart.
+- **Everyone races as their own bird, in their own letters and color.** They come from `ctx.identities`; a guest who has chosen nothing races as one of the two `Sheets::plain_chickens`. The result keeps the winner's letters after they leave (`PartyResult`).
 
 ## Music (Crosswalk Carnival, 2026-11)
 
@@ -212,8 +212,8 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- The build with the player creator is `/games/chicken-coop/v22/`, with the modelled chickens, so
-  the next game build is v23. The editor, with the same chickens, is
+- The build with the player creator is `/games/chicken-coop/v21/`, with the modelled chickens.
+  v22 adds outfits, letters and colors in Rotten Egg, and v23 adds touch interruption handling. The next game build is v24. The editor, with the same chickens, is
   `/playground/frogger/v11/`; its next build is v12. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 

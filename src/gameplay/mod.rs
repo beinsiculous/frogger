@@ -78,7 +78,6 @@ impl FroggerGame {
     /// The pause gate: whether the rest of this frame belongs to the pause menu. While it is up the
     /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass.
     pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext) -> bool {
-        self.pause.offer_players(self.state != GameState::Rotten);
         let action = self.pause.update_with_settings(ctx);
         if self.pause.take_players_request() {
             self.open_players(ctx, engine_core::players_menu::Entry::Pause(self.human_seats()));
