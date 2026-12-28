@@ -419,9 +419,6 @@ pub struct FroggerGame {
     pub(crate) board_maps: Vec<BoardMap>,
     /// One icon per life per player, in the bottom band.
     pub(crate) life_icons: Vec<EntityId>,
-    /// The deforming grid: the engine simulates and draws it, the game queues
-    /// impulses into it.
-    pub(crate) backdrop: Option<EntityId>,
     /// Every detached one-shot (poofs, bursts). An id may already have
     /// despawned itself, so draining them is tolerant.
     pub(crate) transient_visuals: Vec<EntityId>,
@@ -473,7 +470,6 @@ impl Default for FroggerGame {
             bun: None,
             board_maps: Vec::new(),
             life_icons: Vec::new(),
-            backdrop: None,
             transient_visuals: Vec::new(),
             background: None,
             score: 0,

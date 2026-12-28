@@ -72,19 +72,11 @@ impl FroggerGame {
             }
         }
         self.sync_sprites(ctx);
-        // After the sync, so the ripple sits under the chicken as drawn. A round-clear beat
-        // simulates no chicken, and a frame that retired the last one is already `GameOver`.
-        if self.state == GameState::Playing && self.round_clear_in.is_none() {
-            let chickens = self.active_chicken_positions();
-            self.music.pulse(ctx, &chickens);
-        }
-
         board::animate(ctx.world, &self.board_maps, &self.sheets, self.play_time);
     }
 
     /// The pause gate: whether the rest of this frame belongs to the pause menu. While it is up the
-    /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass and
-    /// the engine holds the backdrop still with the rest of the world.
+    /// whole update freezes — no lane movement, no timers; the overlay draws in the UI pass.
     pub(crate) fn pause_holds(&mut self, ctx: &mut GameContext) -> bool {
         self.pause.offer_players(self.state != GameState::Rotten);
         let action = self.pause.update_with_settings(ctx);
@@ -307,15 +299,6 @@ impl FroggerGame {
         }
     }
 
-    /// Where each active chicken is: the beat pulse's anchors. A chicken waiting out its
-    /// respawn or retired is hidden, and gets none.
-    fn active_chicken_positions(&self) -> Vec<Vec2> {
-        (0..self.chickens.len())
-            .filter(|&index| self.chickens[index].active())
-            .map(|index| self.chicken_pos(index))
-            .collect()
-    }
-
     /// World position of chicken `index` right now.
     pub(crate) fn chicken_pos(&self, index: usize) -> Vec2 {
         let chicken = &self.chickens[index];
@@ -413,10 +396,4 @@ impl FroggerGame {
             }
         }
     }
-}
-
-/// Push a radial shockwave into the board's backdrop grid: the engine
-/// applies it to every backdrop on its next running frame.
-pub(crate) fn ripple_grid(world: &mut World, position: Vec2, (strength, radius): (f32, f32)) {
-    ripple(world, GridImpulse::Radial { position, strength, radius, attractive: false });
 }

@@ -12,8 +12,6 @@ use crate::music::Moment;
 use crate::spawning;
 use crate::types::*;
 
-use super::ripple_grid;
-
 impl FroggerGame {
     /// State changes on the game-over overlay: Action1 restarts, Menu bails
     /// to the title. During play, Menu is the pause gate's business.
@@ -48,7 +46,6 @@ impl FroggerGame {
 
         let mode = self.mode;
         let chaos_mode = self.chaos_mode;
-        let theme = ChaosTheme::for_mode(chaos_mode);
 
         self.board_maps = spawning::spawn_board(ctx.world, &self.sheets);
         self.lanes = LANES
@@ -67,7 +64,6 @@ impl FroggerGame {
             None
         };
         self.life_icons = spawning::spawn_life_icons(ctx.world, &self.sheets, mode);
-        self.backdrop = Some(spawning::spawn_backdrop(ctx.world, &theme));
 
         let timer = attempt_timer(chaos_mode);
         self.chickens = (0..mode.player_count())
@@ -97,7 +93,7 @@ impl FroggerGame {
     }
 
     /// A chicken dies: its feather poof, the soup's splash under it when the
-    /// soup is what took it, a ripple, a life lost, and its respawn countdown
+    /// soup is what took it, a life lost, and its respawn countdown
     /// (or retirement on the last life).
     pub(crate) fn kill_chicken(&mut self, ctx: &mut GameContext, index: usize, cause: DeathCause) {
         let position = self.chicken_pos(index);
@@ -109,7 +105,6 @@ impl FroggerGame {
                 .spawn_burst(position, &effects::soup_splash(&theme, self.sheets.white));
         }
         self.show_poof(ctx.world, position);
-        ripple_grid(ctx.world, position, GRID_IMPULSE_DEATH);
         // Every cause is one squawk on the game's source: the chicken is only hidden, and
         // its own source would carry the note into its next hop.
         self.music.play(ctx, Moment::Death);
@@ -163,7 +158,6 @@ impl FroggerGame {
             CELEBRATE_CLIP,
         );
         self.transient_visuals.push(burst);
-        ripple_grid(ctx.world, tile_center(HOME_COLS[slot], HOME_ROW), GRID_IMPULSE_HOME);
 
         ctx.achievements.unlock(achievements::FIRST_HOME);
         if secs_left >= SPEEDY_SECS_LEFT {
@@ -314,7 +308,7 @@ impl FroggerGame {
 
     /// Despawn everything a match owns, through the one field that holds each
     /// kind: the four maps, the five nests and their seats, the bun, the life
-    /// icons, the backdrop, every detached one-shot, the lanes plus ghosts,
+    /// icons, every detached one-shot, the lanes plus ghosts,
     /// and the chickens. The background and the sheets stay.
     ///
     /// The round-clear beat is one of those owners: a Restart inside a beat
@@ -327,7 +321,6 @@ impl FroggerGame {
         doomed.extend(self.bun.take());
         doomed.append(&mut self.life_icons);
         doomed.append(&mut self.transient_visuals);
-        doomed.extend(self.backdrop.take());
         for lane in self.lanes.drain(..) {
             for pairs in lane.sprites {
                 for (main, ghost) in pairs {
@@ -349,17 +342,12 @@ impl FroggerGame {
     /// Push the current chaos mode's look onto the scenery.
     ///
     /// The tiles are never tinted: the art is the art, and the theme reaches
-    /// the band, the grid and the particles only.
+    /// the band and the particles only.
     pub(crate) fn apply_theme(&mut self, world: &mut World) {
         let theme = ChaosTheme::for_mode(self.chaos_mode);
         if let Some(background) = self.background {
             if let Some(sprite) = world.get_mut::<Sprite>(background) {
                 sprite.color = theme.bg_color;
-            }
-        }
-        if let Some(backdrop) = self.backdrop {
-            if let Some(grid) = world.get_mut::<GridBackdrop>(backdrop) {
-                grid.color = spawning::backdrop_color(&theme);
             }
         }
     }

@@ -240,10 +240,6 @@ pub(crate) const PLAYER_DEPTH: f32 = 1.0;
 pub(crate) const EFFECT_DEPTH: f32 = 2.0;
 pub(crate) const LIFE_ICON_DEPTH: f32 = 3.0;
 
-/// The backdrop grid's alpha, well under the preset's resting value: the
-/// lattice reads over the soup and the belts without veiling them.
-pub(crate) const BACKDROP_ALPHA: f32 = 0.25;
-
 // --- The crackers' dive and the bun's duty cycle ------------------------------
 /// Turtle dive cycle: they are under for the last `DIVE_DOWN_SECS`, so the art
 /// goes under at this cycle time and the rules' own predicate owns that flip.
@@ -283,10 +279,6 @@ pub(crate) const SCORE_ROUND_CLEAR: u32 = 1000;
 pub(crate) const SPEEDY_SECS_LEFT: f32 = 15.0;
 pub(crate) const HOMES_MILESTONE: u32 = 25;
 pub(crate) const SCORE_TIER: u32 = 5_000;
-
-// --- Grid impulses (strength, radius) ---
-pub(crate) const GRID_IMPULSE_DEATH: (f32, f32) = (500.0, 140.0);
-pub(crate) const GRID_IMPULSE_HOME: (f32, f32) = (300.0, 110.0);
 
 // --- Soup splash (the particle a drowning or a sweeping leaves under its poof) ---
 /// The soup's sauce red, so a splash reads as the river rather than as water.

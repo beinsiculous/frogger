@@ -378,28 +378,6 @@ pub(crate) fn spawn_board(world: &mut World, sheets: &Sheets) -> Vec<BoardMap> {
         .collect()
 }
 
-/// Spawn the deforming grid the board is drawn under: the engine simulates
-/// and draws it, gameplay events ripple it.
-pub(crate) fn spawn_backdrop(world: &mut World, theme: &ChaosTheme) -> EntityId {
-    world
-        .spawn()
-        .with(Name::new("Grid Backdrop"))
-        .with(Transform2D::new(Vec2::ZERO))
-        .with(GridBackdrop {
-            draw_order: GridDrawOrder::OverSprites,
-            color: backdrop_color(theme),
-            ..GridBackdrop::default()
-        })
-        .id()
-}
-
-/// The grid's own colour at low alpha: the theme decides the hue, and the
-/// lattice reads over the art without veiling it.
-pub(crate) fn backdrop_color(theme: &ChaosTheme) -> Vec4 {
-    let grid = theme.grid_color;
-    Vec4::new(grid.x, grid.y, grid.z, BACKDROP_ALPHA)
-}
-
 /// Spawn a detached one-shot at `position` — a death's feather poof, or the
 /// burst a fifth arrival leaves. Sprite-only, and it despawns itself when its
 /// clip runs out; the caller keeps the handle so a reset can end it early.

@@ -264,11 +264,6 @@ pub(crate) fn next_trace(harness: &mut GameHarness<FroggerGame>) -> Vec<&'static
     panic!("no trigger in a second of frames");
 }
 
-/// Where `entity` was drawn in the last frame.
-pub(crate) fn drawn(harness: &GameHarness<FroggerGame>, entity: EntityId) -> Vec2 {
-    harness.world().get::<Transform2D>(entity).map(|transform| transform.position).expect("the entity exists")
-}
-
 /// Chicken `index` back on its feet with a full timer and three lives, wherever it stands.
 pub(crate) fn revive(harness: &mut GameHarness<FroggerGame>, index: usize) {
     harness.context(|game, _| {

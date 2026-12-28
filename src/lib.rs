@@ -174,7 +174,6 @@ impl Game for FroggerGame {
         self.bun = None;
         self.life_icons.clear();
         self.transient_visuals.clear();
-        self.backdrop = None;
         self.lanes.clear();
         self.chickens.clear();
         self.homes = [false; 5];

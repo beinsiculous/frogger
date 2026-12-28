@@ -426,7 +426,6 @@ fn test_a_fresh_match_owns_nothing_yet() {
     assert_eq!(game.seated, [None; 5]);
     assert!(game.bun.is_none());
     assert!(game.life_icons.is_empty());
-    assert!(game.backdrop.is_none());
     assert!(game.transient_visuals.is_empty());
     assert!(game.lanes.is_empty());
     assert!(game.chickens.is_empty());

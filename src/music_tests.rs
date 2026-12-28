@@ -1,7 +1,7 @@
 //! Chicken Coop's music through the real game and the engine's harness, whose audio manager
 //! plays the committed song on its virtual clock: the sidecar, the bank and the score as
-//! committed, the four moments and their sources, the order within a frame, the pause jam, the
-//! grid's pulse, a match start deciding by the song in the slot, and a missing bank leaving the
+//! committed, the four moments and their sources, the order within a frame, the pause jam,
+//! a match start deciding by the song in the slot, and a missing bank leaving the
 //! game silent.
 
 use std::path::PathBuf;
@@ -106,7 +106,7 @@ fn every_key_of_the_galop_sounds_on_the_trumpet_and_on_the_piccolo() {
 fn the_song_is_thirty_two_bars_of_two_four_at_152_ending_on_a_real_background_note() {
     let song = committed_song();
     let meter = song.time_signatures().first().expect("a meter is written, not the 4/4 default");
-    assert_eq!((meter.tick, meter.numerator, meter.denominator), (0, 2, 4), "else the pulse's bars land on every other beat");
+    assert_eq!((meter.tick, meter.numerator, meter.denominator), (0, 2, 4), "else the bars land on every other beat");
     let loop_end = BackgroundScore::new(&song, &Default::default()).end_tick();
     assert_eq!(loop_end, 32 * BAR_TICKS, "the loop ends on bar 33's downbeat");
     let tempo = song.tempo_map();
@@ -131,7 +131,10 @@ fn the_song_plays_after_init_and_a_match_start_requests_it_into_an_empty_slot_or
     harness.context(|game, ctx| game.start_game(ctx));
     assert_eq!(harness.audio().song_label(), Some(own.as_str()), "an empty slot is requested into");
     hold_the_match(&mut harness);
-    poll(&mut harness, DRAINED, "the song past its first beat", |harness| beats_into_the_song(harness) >= 1);
+    poll(&mut harness, DRAINED, "the song past its first beat", |harness| {
+        let position = harness.audio().song_position().expect("playing");
+        position.beat >= 1
+    });
     let seeks = conductor(&harness).reconstructions;
     harness.context(|game, ctx| game.start_game(ctx));
     hold_the_match(&mut harness);
@@ -301,93 +304,6 @@ fn the_pause_menu_jams_one_unit_a_move_and_nothing_on_open_confirm_the_pointer_o
     assert_eq!(harness.game().music.triggered, Vec::<&str>::new());
 }
 
-/// Beats the song has crossed, counted from its top.
-fn beats_into_the_song(harness: &GameHarness<FroggerGame>) -> u64 {
-    harness.audio().song_position().expect("playing").beat
-}
-
-/// Step with wall time between frames, running `each_frame` before every one, until a frame
-/// ripples; returns that frame's anchors.
-fn next_pulse(
-    harness: &mut GameHarness<FroggerGame>,
-    mut each_frame: impl FnMut(&mut GameHarness<FroggerGame>),
-) -> Vec<Vec2> {
-    for _ in 0..BEAT_FRAME_CAP {
-        each_frame(harness);
-        std::thread::sleep(Duration::from_millis(3));
-        harness.step(FRAME, &[]);
-        if !harness.game().music.pulsed_at.is_empty() {
-            return harness.game().music.pulsed_at.clone();
-        }
-    }
-    panic!("no beat rippled within {BEAT_FRAME_CAP} frames");
-}
-
-#[test]
-fn a_beat_ripples_under_each_active_chicken_where_it_is_drawn_and_never_under_a_hidden_one() {
-    let mut harness = harness(GameMode::TwoPlayerCoop, ChaosMode::Normal);
-    let (round, tall) = (chicken(&harness, 0), chicken(&harness, 1));
-    let anchors = next_pulse(&mut harness, |_| {});
-    assert_eq!(anchors, [drawn(&harness, round), drawn(&harness, tall)], "one anchor each, where this frame drew it");
-    let anchors = next_pulse(&mut harness, |harness| harness.context(|game, _| game.chickens[1].respawn_timer = 1.0));
-    assert!(!harness.game().chickens[1].active());
-    assert_eq!(anchors, [drawn(&harness, round)], "the chicken waiting out its respawn is hidden, and gets none");
-}
-
-#[test]
-fn no_beat_ripples_under_the_pause_menu_or_in_the_round_clear_beat() {
-    let mut harness = harness(GameMode::SinglePlayer, ChaosMode::Normal);
-    key(&mut harness, KeyCode::Escape);
-    assert!(harness.game().pause.is_active());
-    let (pulsed, beat) = (harness.game().music.game.pulsed(), beats_into_the_song(&harness));
-    poll(&mut harness, Duration::from_secs(3), "two beats crossed under the pause menu", |harness| {
-        assert!(harness.game().music.pulsed_at.is_empty(), "nothing rippled under the menu");
-        beats_into_the_song(harness) >= beat + 2
-    });
-    assert_eq!(harness.game().music.game.pulsed(), pulsed, "no beat ripples a frozen grid");
-    key(&mut harness, KeyCode::Escape);
-    assert!(!harness.game().pause.is_active());
-
-    arm_beat(&mut harness);
-    let (pulsed, beat) = (harness.game().music.game.pulsed(), beats_into_the_song(&harness));
-    for frame in 0.. {
-        assert!(frame < BEAT_FRAME_CAP, "two beats within {BEAT_FRAME_CAP} frames");
-        harness.context(|game, _| game.round_clear_in = Some(1.0));
-        std::thread::sleep(Duration::from_millis(3));
-        harness.step(FRAME, &[]);
-        assert!(harness.game().music.pulsed_at.is_empty(), "nothing rippled in the round-clear second");
-        if beats_into_the_song(&harness) >= beat + 2 {
-            break;
-        }
-    }
-    assert_eq!(harness.game().music.game.pulsed(), pulsed);
-}
-
-#[test]
-fn no_beat_ripples_on_the_frame_the_last_chicken_retires() {
-    let mut harness = harness(GameMode::SinglePlayer, ChaosMode::Normal);
-    for attempt in 0.. {
-        assert!(attempt < 10, "a beat on the retiring frame within ten tries");
-        harness.context(|game, _| game.chickens[0].lives = 1);
-        settle(&mut harness);
-        let position = harness.audio().song_position().expect("playing");
-        let seconds_a_beat = 60.0 / 152.0;
-        let next_beat = (position.seconds / seconds_a_beat).floor() * seconds_a_beat + seconds_a_beat;
-        std::thread::sleep(Duration::from_secs_f64(next_beat - position.seconds + 0.01));
-        let pulsed = harness.game().music.game.pulsed();
-        harness.context(|game, _| game.chickens[0].timer = 0.001);
-        harness.step(FRAME, &[]);
-        assert_eq!(harness.game().music.triggered, ["death"]);
-        assert_eq!(harness.game().state, GameState::GameOver, "the last life retired the last chicken");
-        if harness.audio().beat_crossed(Subdivision::Beat) {
-            assert!(harness.game().music.pulsed_at.is_empty(), "the frame that ends the match ripples nothing");
-            assert_eq!(harness.game().music.game.pulsed(), pulsed);
-            return;
-        }
-        harness.context(|game, ctx| game.start_game(ctx));
-    }
-}
-
 /// An asset folder holding every directory the game reads but `soundfonts/`, each a link to
 /// the repository's own, removed however the test ends.
 #[cfg(unix)]
@@ -527,12 +443,24 @@ fn assert_keeps_banging(harness: &mut GameHarness<FroggerGame>, slot: usize) {
     assert!(shown.len() > HEADBANG_FRAMES / 2, "{shown:?}");
 }
 
+/// Step with wall time between frames until one hears a beat.
+fn next_beat(harness: &mut GameHarness<FroggerGame>) {
+    for _ in 0..BEAT_FRAME_CAP {
+        std::thread::sleep(Duration::from_millis(3));
+        harness.step(FRAME, &[]);
+        if harness.game().music.since_beat == 0.0 {
+            return;
+        }
+    }
+    panic!("no beat within {BEAT_FRAME_CAP} frames");
+}
+
 #[test]
 fn birds_at_home_bang_their_heads_together_and_are_down_on_the_beat() {
     let mut harness = harness(GameMode::SinglePlayer, ChaosMode::Normal);
     fill_nest(&mut harness, 0);
     assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "posed before its first frame is drawn");
-    next_pulse(&mut harness, |_| {});
+    next_beat(&mut harness);
     assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "down on the beat");
     for _ in 0..9 {
         harness.step(FRAME, &[]);
@@ -558,10 +486,10 @@ fn birds_at_home_bang_their_heads_together_and_are_down_on_the_beat() {
     key(&mut harness, KeyCode::Escape);
     let steps = (harness.game().music.since_beat / FRAME).round();
     assert!(steps <= 4.0, "still counting from that beat when the menu closes: {steps} frames");
-    next_pulse(&mut harness, |_| {});
+    next_beat(&mut harness);
     assert_eq!(banging(&harness, 0), HEADBANG_LOW_FRAME, "down on the next beat");
 
-    // The round-clear beat ripples nothing, but the birds in it bang on.
+    // The birds bang on through the round-clear second.
     arm_beat(&mut harness);
     assert_keeps_banging(&mut harness, 4);
 
