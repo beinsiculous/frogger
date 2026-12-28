@@ -173,12 +173,20 @@ fn an_arriving_phone_is_told_what_it_is_or_how_it_ended() {
 /// its second row is Settings.
 #[test]
 fn a_pause_offers_no_outfits_and_everyone_keeps_the_plain_art() {
-    let mut harness = in_a_race(&[1, 2]);
+    let mut harness = lobby(&[1, 2]);
+    // Players who took off even what their birds come with.
+    for bird in &mut harness.game_mut().sheets.chickens {
+        bird.worn = WornSprites::default();
+    }
+    harness.tap(KeyCode::Enter);
+    assert_eq!(harness.game().state, GameState::Rotten);
     let birds = harness.game().rotten.playing.as_ref().expect("a match is on").cast.chickens;
-    let plain = harness.game().sheets.plain_chickens.each_ref().map(|sheet| sheet.texture.id);
-    assert_ne!(plain[0], plain[1]);
-    let worn: Vec<u32> = birds.iter().flatten().map(|bird| harness.world().get::<Sprite>(*bird).expect("a chicken is drawn").texture_handle).collect();
-    assert_eq!(worn, [plain[0], plain[1], plain[0]]);
+    let plain = harness.game().sheets.plain_chickens.each_ref().map(|bird| (bird.sheet.texture.id, bird.worn.clone()));
+    assert_ne!(plain[0].0, plain[1].0);
+    assert!(plain.iter().all(|(_, worn)| worn.into_iter().count() == 2), "its studs and its crest");
+    let world = harness.world();
+    let shown = |bird: &EntityId| (world.get::<Sprite>(*bird).expect("a chicken is drawn").texture_handle, world.get::<WornSprites>(*bird).expect("dressed").clone());
+    assert_eq!(birds.iter().flatten().map(shown).collect::<Vec<_>>(), [plain[0].clone(), plain[1].clone(), plain[0].clone()]);
     harness.tap(KeyCode::Escape);
     harness.tap(KeyCode::ArrowDown);
     harness.tap(KeyCode::Enter);

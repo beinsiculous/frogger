@@ -73,7 +73,7 @@ impl FroggerGame {
                 TitleItem::Coop => strings.tr("title.coop").to_string(),
                 TitleItem::Rotten => strings.tr("title.rotten").to_string(),
                 TitleItem::Achievements => strings.tr("title.achievements").to_string(),
-                TitleItem::Players => strings.tr("players.title").to_string(),
+                TitleItem::Players => strings.tr("players.profileTitle").to_string(),
                 TitleItem::Settings => strings.tr("title.settings").to_string(),
                 TitleItem::Language => format!(
                     "{}: {}",
@@ -281,17 +281,12 @@ impl FroggerGame {
         }
     }
 
-    /// Bottom band: one attempt-timer bar per chicken (P1 left, P2 right),
-    /// with that player's life icons riding above it. Every position comes
+    /// Bottom band: one attempt-timer bar per chicken (the first player's left),
+    /// with that player's birds standing behind it. Every position comes
     /// from `hud`, so the bars stay on the board however the window is sized.
     fn draw_timer_bars(&self, ctx: &mut GameContext, board: hud::Board) {
         let full = attempt_timer(self.chaos_mode);
         let count = self.chickens.len().max(1);
-        let player_words = [
-            ctx.strings.tr("hud.p1").to_string(),
-            ctx.strings.tr("hud.p2").to_string(),
-        ];
-
         for (i, chicken) in self.chickens.iter().enumerate() {
             let bar = board.timer_bar(i, count);
             let frac = (chicken.timer / full).clamp(0.0, 1.0);
@@ -302,6 +297,8 @@ impl FroggerGame {
             } else {
                 Color::new(0.4, 0.95, 0.5, 1.0)
             };
+            // Solid, so that the birds of the life row stay behind it as it empties.
+            ctx.ui.rect(bar, crate::constants::TIMER_TRACK);
             ctx.ui.rect_border(
                 bar,
                 Color::new(0.5, 0.5, 0.55, 1.0),
@@ -316,9 +313,9 @@ impl FroggerGame {
                 );
             }
             ctx.ui.label_styled(
-                &player_words[i.min(1)],
+                &ctx.identities.label(PlayerId(i as u8)),
                 board.timer_label(i, count),
-                Color::new(0.7, 0.7, 0.75, 1.0),
+                ctx.identities.color(PlayerId(i as u8)).color(),
                 12.0 * board.zoom,
             );
         }

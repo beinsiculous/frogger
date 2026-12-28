@@ -1,6 +1,7 @@
 use engine_core::prelude::*;
 
 use crate::constants::*;
+use crate::wardrobe::Bird;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum GameState {
@@ -337,9 +338,9 @@ impl DeathCause {
 /// hand-authored and none is loaded from anywhere else.
 pub(crate) struct Sheets {
     pub(crate) white: u32,
-    pub(crate) chickens: [SpriteSheet; 2],
+    pub(crate) chickens: [Bird; 2],
     /// The two birds as drawn, whatever the players wear: Rotten Egg's.
-    pub(crate) plain_chickens: [SpriteSheet; 2],
+    pub(crate) plain_chickens: [Bird; 2],
     pub(crate) sushi_cart: SpriteSheet,
     pub(crate) donut_cart: SpriteSheet,
     pub(crate) hot_dog_cart: SpriteSheet,
@@ -350,7 +351,6 @@ pub(crate) struct Sheets {
     pub(crate) nest: SpriteSheet,
     pub(crate) arrival_burst: SpriteSheet,
     pub(crate) feather_poof: SpriteSheet,
-    pub(crate) life_icon: SpriteSheet,
     pub(crate) conveyor_belt: SpriteSheet,
     pub(crate) tomato_soup: SpriteSheet,
     pub(crate) coop_floor: SpriteSheet,
@@ -375,8 +375,8 @@ impl Default for Sheets {
     fn default() -> Self {
         Self {
             white: 0,
-            chickens: std::array::from_fn(|_| SpriteSheet::placeholder()),
-            plain_chickens: std::array::from_fn(|_| SpriteSheet::placeholder()),
+            chickens: std::array::from_fn(|_| Bird::placeholder()),
+            plain_chickens: std::array::from_fn(|_| Bird::placeholder()),
             sushi_cart: SpriteSheet::placeholder(),
             donut_cart: SpriteSheet::placeholder(),
             hot_dog_cart: SpriteSheet::placeholder(),
@@ -387,7 +387,6 @@ impl Default for Sheets {
             nest: SpriteSheet::placeholder(),
             arrival_burst: SpriteSheet::placeholder(),
             feather_poof: SpriteSheet::placeholder(),
-            life_icon: SpriteSheet::placeholder(),
             conveyor_belt: SpriteSheet::placeholder(),
             tomato_soup: SpriteSheet::placeholder(),
             coop_floor: SpriteSheet::placeholder(),
@@ -419,9 +418,6 @@ pub struct FroggerGame {
     pub(crate) board_maps: Vec<BoardMap>,
     /// One icon per life per player, in the bottom band.
     pub(crate) life_icons: Vec<EntityId>,
-    /// The deforming grid: the engine simulates and draws it, the game queues
-    /// impulses into it.
-    pub(crate) backdrop: Option<EntityId>,
     /// Every detached one-shot (poofs, bursts). An id may already have
     /// despawned itself, so draining them is tolerant.
     pub(crate) transient_visuals: Vec<EntityId>,
@@ -446,7 +442,7 @@ pub struct FroggerGame {
     /// Shared pause menu; only Playing is pausable (see the pause gate).
     pub(crate) pause: PauseMenu,
     pub(crate) player_font: engine_core::players_menu::names::PlayerFont,
-    pub(crate) wardrobe: Option<engine_core::players_menu::Wardrobe<SpriteSheet>>,
+    pub(crate) wardrobe: Option<engine_core::players_menu::Wardrobe<Bird>>,
     /// The Settings menu the pause menu also carries, opened from the title screen.
     pub(crate) settings_menu: SettingsMenu,
     /// The title screen's art, loaded in `init`; `None` when it did not load, and the
@@ -473,7 +469,6 @@ impl Default for FroggerGame {
             bun: None,
             board_maps: Vec::new(),
             life_icons: Vec::new(),
-            backdrop: None,
             transient_visuals: Vec::new(),
             background: None,
             score: 0,
@@ -483,7 +478,7 @@ impl Default for FroggerGame {
             deaths_this_round: 0,
             fills_this_round: [0; 2],
             total_homes: 0,
-            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()).with_players(),
+            pause: PauseMenu::with_settings(crate::menu::settings_descriptor()).with_profile(),
             wardrobe: None,
             player_font: Default::default(),
             settings_menu: SettingsMenu::new(crate::menu::settings_descriptor()),

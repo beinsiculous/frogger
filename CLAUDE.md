@@ -16,26 +16,32 @@ The game depends on the `insiculous_2d` engine by relative path (`../../insiculo
 
 ## Local players
 
-`wardrobe.rs` matches each bird with a body anchor and a life icon. Guests
-start round and speckled on P1, tall and barred on P2. Either seat can wear
-either outfit. Keep the live hop on the same frame, move its drawing offset with the build and leave
+`wardrobe.rs` dresses each bird in up to three pieces: body, neck and head. Every
+piece is its own sheet with the bare bird's grid and clips, laid over it by the
+engine's `WornSprites`, so a new piece is one sheet per bird, a line in `GEAR`, its
+slot and its two names. An empty neck or head shows the studs or the crest, which
+are sheets too and which no menu lists. The life row shows the player's own bird
+once per life. Guests start round and speckled on P1, tall and barred on P2. Either
+seat can wear anything. Keep the live hop on the same frame, move its drawing offset with the build and leave
 `CHICKEN_HALF` fixed. A seated sprite takes its own copy at arrival and stays
 untouched until round clear. `player_labels.rs` draws names beside the lives
 and places numbers at the birds' feet to leave the next lane visible. Names
 and seat numbers keep the body font. The rest of the HUD uses the active
-locale. The bare speckled sheet and all life icons must load. If the barred
-base is missing, Players reports unavailable looks and both guests can
+locale. Only the bare speckled sheet must load. Missing studs or a missing crest are left
+off. If the barred base is missing, Profile reports unavailable looks and both guests can
 still play as numbered speckled birds.
 
-The title menu allows changes to both seats. Pause allows outfit changes for
-local participants in the current mode, including a player waiting to restart.
-The engine filters out remote seats. Run the wardrobe update before handling game
-input and keep the pause clock stopped while editing. Names come from
-`Wardrobe::label`, which hides them while a Party Room shares the screen.
-Keep seat numbers visible even when names are hidden. The editor uses a
-temporary roster. Browser profiles live in `beinsiculous.games.chicken-coop.players`
-and native profiles in `chicken-coop.players.json`. Scores and achievements
-stay in the existing device slots.
+The engine's creator (`players_menu::Wardrobe`, `with_codes`) asks for letters, a color, a look
+and gear before a profile's first match: `start_when_players_are_ready` stands between the menu and
+the match, and `update.begin` starts it once everybody is ready. Pause changes the looks of local
+players in the current mode, and a new code waits for the next match (`begin_match`). The engine
+filters out remote seats. Run the wardrobe update before handling game input and keep the pause
+clock stopped while editing. Call a player by `ctx.identities.label` and `.color`, never by a seat
+number. `Wardrobe::label` is the longer name beside it, hidden while a Party Room shares the
+screen. The editor uses a temporary roster. On the site players live on the site's profile, and
+those saved before that in `beinsiculous.games.chicken-coop.players` are only read. A native build keeps
+`chicken-coop.players.json`. `list_wardrobe` lists the same looks for the site's player page. Scores and
+achievements stay in the existing device slots.
 
 ## Architecture
 
@@ -51,11 +57,11 @@ This is a single-crate game (`insiculous_frogger`) built on the in-house `insicu
 - A **segment** is one lane obstacle as drawn — a car is one cart, a truck one hot dog cart, a log two rafts abutted, a group of crackers its two or three. Its sprites stand one cell apart, so `LaneDef::half_len()` is a measured half-length: the first sprite's opaque left to the last sprite's opaque right.
 - Road lanes kill on overlap (`road_hit`, chicken half-width `CHICKEN_HALF`); soup lanes are inverted — the obstacles ARE the platforms (`platform_under`, chicken **center** must be aboard), open soup drowns, riding off the board edge is a `Swept` death, and chickens never wrap (only obstacles live on the torus).
 
-**The board is four `Tilemap` entities** (`board.rs` + `spawning::spawn_board`), one per tile sheet: floor (the median, the start row, and the ground the nests stand on), coop wall (the rest of the home row), soup (rows 1–5) and conveyor belt (rows 7–11). `terrain_at(col, row)` is the single source of the row map, and `build_map` is pure (the loaded sheet comes from the caller) so every terrain rule is headless-testable. Each map holds only the cells its own terrain owns, so the four never overlap, and each map's `tile_uv_size` comes from its loaded sheet's grid — never typed. `board::animate` rewrites the soup's and the belts' tile values when the frame turns, reading the clip's own cells and fps from the sidecar; a belt row whose lane runs `dir = -1` plays its frames reversed, so the slats always run the way the carts above them do. **The tiles are never theme-tinted** — the art is the art, and the chaos theme reaches the band, the grid and the particles only.
+**The board is four `Tilemap` entities** (`board.rs` + `spawning::spawn_board`), one per tile sheet: floor (the median, the start row, and the ground the nests stand on), coop wall (the rest of the home row), soup (rows 1–5) and conveyor belt (rows 7–11). `terrain_at(col, row)` is the single source of the row map, and `build_map` is pure (the loaded sheet comes from the caller) so every terrain rule is headless-testable. Each map holds only the cells its own terrain owns, so the four never overlap, and each map's `tile_uv_size` comes from its loaded sheet's grid — never typed. `board::animate` rewrites the soup's and the belts' tile values when the frame turns, reading the clip's own cells and fps from the sidecar; a belt row whose lane runs `dir = -1` plays its frames reversed, so the slats always run the way the carts above them do. **The tiles are never theme-tinted** — the art is the art, and the chaos theme reaches the band and the particles only.
 
 **Board row map** (tilemap convention: row 0 = top): row 0 home row (5 nests at `HOME_COLS = [1, 4, 7, 10, 13]`, coop wall elsewhere), rows 1–5 soup, row 6 median, rows 7–11 belts, row 12 start row — 13 rows total. The ten `LaneDef`s (5 belt + 5 soup: carts, trucks, rafts, cracker groups) are the compile-time `LANES` table in rules.rs.
 
-**Per-frame gameplay order** (`update_gameplay`): pause gate → state input → `advance_lanes` (lanes also scroll during GameOver, behind the overlay) → `step_chickens` (timer, riding/drowning/sweeping, belt hits, then at most one hop with fixed priority Up > Down > Left > Right) or `step_round_clear` → `step_respawns`, unless a fill armed the beat this frame → `sync_sprites` → the beat pulse under each active chicken (§ Music) → `board::animate`. Hop landings resolve **immediately** — no one-frame grace: home-row entry snaps to the nearest column and resolves via `home_slot_at` (`Fill`/`Miss`/`Bun`); land rows re-snap the chicken to the grid while soup rows keep the platform drift. The pause gate follows the engine Pause Pattern exactly (only `Playing` is pausable; `ctx.time_scale` freezes particles and the backdrop grid; `Resumed` skips the rest of the frame).
+**Per-frame gameplay order** (`update_gameplay`): pause gate → state input → `advance_lanes` (lanes also scroll during GameOver, behind the overlay) → `step_chickens` (timer, riding/drowning/sweeping, belt hits, then at most one hop with fixed priority Up > Down > Left > Right) or `step_round_clear` → `step_respawns`, unless a fill armed the beat this frame → `sync_sprites` → `board::animate`. Hop landings resolve **immediately** — no one-frame grace: home-row entry snaps to the nearest column and resolves via `home_slot_at` (`Fill`/`Miss`/`Bun`); land rows re-snap the chicken to the grid while soup rows keep the platform drift. The pause gate follows the engine Pause Pattern exactly (only `Playing` is pausable; `ctx.time_scale` freezes particles; `Resumed` skips the rest of the frame).
 
 **The round-clear beat (D24).** The fifth arrival arms `round_clear_in = ROUND_CLEAR_BEAT` instead of clearing the round on the spot, so the round's last arrival is not erased before it renders. `step_chickens` **breaks out of its player loop** the moment the beat arms — in co-op P2's Up in the same frame must not hop it off the start tile it was just placed on — and `step_respawns` does not run on a frame in which the beat is armed, the arming frame included. While the beat runs the match is still `Playing` (the pause menu works), lanes, belts, poses and one-shots all advance, and no chicken is simulated. When the beat runs out `advance_round` moves the round number, the nests, the per-round counters and the chickens' placement in one frame, and the seated chickens despawn with them — and it stands **every non-retired chicken** back on its start tile **alive**, out of any respawn wait (`Revive::Waiting`), so a partner who died just before the clear does not sit out the new round. The beat's *opening* placement is `Revive::Never`: a partner still in its respawn wait stays gone through the celebration while its poof plays, and its revival is the round's end. A retired chicken stays retired. The round's rewards are read **at the fifth fill** rather than at the beat's end, so a Restart or a quit inside the beat cannot forfeit a deathless clear, and they are paid exactly once.
 
@@ -67,7 +73,7 @@ This is a single-crate game (`insiculous_frogger`) built on the in-house `insicu
 
 **2-player co-op** shares the board, nests, and pooled score but keeps per-chicken lives, attempt timers, and respawn columns (`COOP_START_COLS`); a chicken out of lives retires (hidden, no input) while the partner plays on, and the match ends only when all are retired. Input follows the engine convention: 1P merges both player slots (WASD, arrows, and either pad all steer the one chicken); co-op routes P1/P2 by index. Gameplay never reads raw `KeyCode`s; menus use `MenuInput::read`.
 
-**Chaos modes** map onto the family predicates: Insane (`is_insane`) = 1.5× lane speed + 25 s attempt timer; Ridiculous (`is_ridiculous`) = crackers sink on hash-phased cycles (submerged = not a platform) + a bun in one hash-picked nest per round on an absent/present duty cycle (starts absent, so every round stays winnable); Insiculous = both. Speeds also ramp +15% per round, capped at 2×. All cycle logic is pure functions of `play_time`/`round` (`crackers_submerged`, `bun_nest`, `bun_open`) — no timers to desync. The background, the backdrop grid and the menu chrome all derive from `ChaosTheme::for_mode`.
+**Chaos modes** map onto the family predicates: Insane (`is_insane`) = 1.5× lane speed + 25 s attempt timer; Ridiculous (`is_ridiculous`) = crackers sink on hash-phased cycles (submerged = not a platform) + a bun in one hash-picked nest per round on an absent/present duty cycle (starts absent, so every round stays winnable); Insiculous = both. Speeds also ramp +15% per round, capped at 2×. All cycle logic is pure functions of `play_time`/`round` (`crackers_submerged`, `bun_nest`, `bun_open`) — no timers to desync. The background and the menu chrome both derive from `ChaosTheme::for_mode`.
 
 **Coordinate and scale conventions:**
 - World origin is screen center. The window is `WIN_W × WIN_H` = 720×768, **and the bare native game's window is not resizable** (`main.rs` sets `resizable = false` on the non-editor path only): the world never scales, so any other size would crop or float the board and the HUD alike — the web page scales the whole canvas instead, and the editor build keeps its resizable window because it needs room for its panels. The HUD is laid out from the board's origin (`hud.rs`), never from the window's edges: a 15×13 board of `TILE = 48` world-pixel tiles, plus a 72 px HUD `BAND` above (score, round/nests) and below (per-player timer bars and life icons).
@@ -76,13 +82,13 @@ This is a single-crate game (`insiculous_frogger`) built on the in-house `insicu
 - The renderer multiplies `Transform2D.scale` by `RENDER_UNIT = 80.0` to get pixel size — sprite scales are `cell / RENDER_UNIT` at spawn sites. With no physics there is no collider/sprite divergence to worry about; collision extents come straight from the measured constants (`CHICKEN_HALF`, `LaneDef::half_len()`).
 - Chicken `x` is continuous (platforms drift it off-grid); `row` is discrete. Only obstacle positions wrap.
 
-**All tuning lives in `src/constants.rs`** (board geometry, the sheets block, lane margins, speeds, timers, scoring, achievement thresholds, draw depths, band layout, grid impulses), the HUD's placement in `src/hud.rs`, and all entity creation lives in `src/spawning.rs`. Every spawned entity gets a `Name` component ("Chicken P1", "Cart r11 #0.0", "Nest 0", "Seated 0", "Board soup") so the editor hierarchy is readable — keep this for new entities. Particle looks are centralized in `effects.rs` (the hop puff and the soup splash; deaths and arrivals are drawn one-shots now, not particle bursts).
+**All tuning lives in `src/constants.rs`** (board geometry, the sheets block, lane margins, speeds, timers, scoring, achievement thresholds, draw depths, band layout), the HUD's placement in `src/hud.rs`, and all entity creation lives in `src/spawning.rs`. Every spawned entity gets a `Name` component ("Chicken P1", "Cart r11 #0.0", "Nest 0", "Seated 0", "Board soup") so the editor hierarchy is readable — keep this for new entities. Particle looks are centralized in `effects.rs` (the hop puff and the soup splash; deaths and arrivals are drawn one-shots now, not particle bursts).
 
 **Localization:** fully localized (en + pirate) on the engine's `ctx.strings` pattern. Every player-facing string is a locale key resolved at draw time via `ctx.strings.tr(...)`; tables live in `assets/locales/{en,pirate}.ron` (loaded from the `locales` dir under the asset base set in main.rs). Both files MUST define the same key set — `locale_files_have_matching_keys` in achievements.rs enforces it. The title menu's Language item calls `ctx.strings.cycle_locale()` and then **re-registers achievements** (`achievements::register_all` — id-keyed insert refreshes names/descriptions from `ach.<id>.name`/`ach.<id>.desc` keys without touching unlock state). `pirate.ron` declares `font: Some("fonts/BlackSamsGold-ej5e.ttf")`, so switching locale also swaps the game font. The pause overlay localizes via `PauseMenu::draw_labeled` + `PauseMenuLabels`; chaos labels/hints come from `chaos_label_key`/`mode_hint_key` in menu.rs; achievement page sections use the `DISPLAY_SECTIONS` locale keys.
 
 **Achievements:** ids are `&'static str` consts in `achievements.rs` (8 total), registered with locale-table names in `register_achievements()`, which the engine calls before the window opens (`cargo run -- --achievements-manifest <path>` exports the list). They unlock from `fill_home`/`award_round_clear` in flow.rs and persist to `saves/frogger_achievements.json` — the **ids and the three save keys are frozen**: players' saves hang off them, so a re-skin never renames them. Tests pin the id↔locale-key contract and the display-section coverage.
 
-**Tests:** `music_tests.rs` (the committed sidecar, bank and score, the four moments and their sources, the order within a frame, the pause jam, the pulse, the match start's identity rule and the missing bank; § Music), `flow_tests.rs` (match flow through the engine's harness: the fifth fill and the beat, input and lanes during it, its one reset, restart and quit inside it, and the co-op partner in the frame it arms and when it ends), `gameplay_tests.rs` (torus wrap/straddle cases, every death path, the dive and duty cycles, the measured extents, home-row resolution, hop priority, chaos scaling, lane-table sanity, and what a round's end does to the chickens), `art_tests.rs` (every sheet read back against its synced sidecar: the pose windows, the frame counts, the machine's clip table, the pose writer, the spawn pose and placement), `board.rs` (the four maps, the row map, uv sizes, the belt's frame direction), `spawning.rs` (segment pairs, naming, the nests and the composition anchor, the life-icon row), `achievements.rs` (locale parity, re-register semantics), `hud.rs` (the board origin and every element's place on it), `menu.rs` (chaos label keys), `title_screen_tests.rs` (the title art and its menu), `constants.rs` (the startup cards). `test_support.rs` holds the shared fixtures: the sheets read back through the engine's GPU-free load path, and the whole game driven through the engine's `GameHarness`. All headless; run `cargo test` before claiming anything done.
+**Tests:** `music_tests.rs` (the committed sidecar, bank and score, the four moments and their sources, the order within a frame, the pause jam, the match start's identity rule and the missing bank; § Music), `flow_tests.rs` (match flow through the engine's harness: the fifth fill and the beat, input and lanes during it, its one reset, restart and quit inside it, and the co-op partner in the frame it arms and when it ends), `gameplay_tests.rs` (torus wrap/straddle cases, every death path, the dive and duty cycles, the measured extents, home-row resolution, hop priority, chaos scaling, lane-table sanity, and what a round's end does to the chickens), `art_tests.rs` (every sheet read back against its synced sidecar: the pose windows, the frame counts, the machine's clip table, the pose writer, the spawn pose and placement), `board.rs` (the four maps, the row map, uv sizes, the belt's frame direction), `spawning.rs` (segment pairs, naming, the nests and the composition anchor, the life-icon row), `achievements.rs` (locale parity, re-register semantics), `hud.rs` (the board origin and every element's place on it), `menu.rs` (chaos label keys), `title_screen_tests.rs` (the title art and its menu), `constants.rs` (the startup cards). `test_support.rs` holds the shared fixtures: the sheets read back through the engine's GPU-free load path, and the whole game driven through the engine's `GameHarness`. All headless; run `cargo test` before claiming anything done.
 
 **Paths:** assets and saves resolve through `engine_core::game_root!()` (exe dir if it contains `assets/`, else `CARGO_MANIFEST_DIR`), so `cargo run` works from any cwd. Assets in `assets/` (`fonts/`, `locales/`, the synced `sprites/`, the song under `ai/music/` and its bank under `soundfonts/`). Input bindings persist to `saves/input_settings.json`.
 
@@ -132,7 +138,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **The round-clear beat** and **the posed danger** are the two behaviours this re-skin added; the
   Architecture section above carries both. The turtle and bun *timings* did not change — they gained
   drawn lead-ins.
-- **The chickens are baked from 3D models** (`_overhead_3d` sheets, DEION_STYLE.md §9). The model's script is the master; a fix is made there, baked, and synced in. The life icons and the title art are still drawn.
+- **The chickens are baked from 3D models** (the `ai_chicken_*_3d` sheets, DEION_STYLE.md §9). The model's script is the master; a fix is made there, baked, and synced in. The title art is placed from the same models.
 - **Style SSOT:** `deion_assets/DEION_STYLE.md` via the `deion_assets -> ../../deion_assets`
   symlink. AI art is quarantined (`ai_` prefix, `deion_assets/ai/` only). See §6 of
   `deion_assets/DEION_STYLE.md` for the policy on free and paid releases.
@@ -152,7 +158,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **An egg never kills.** It knocks a chicken back a row, and what the chicken lands on has its say a frame later.
 - A hop at the host's machine waits `HOST_HOP_DELAY_SECONDS` while a guest races, because guests see the board late.
 - **Who holds a seat comes from the engine's `PartySeats`.** Only the host's machine moves the lobby and the result screen; the classic modes and the title hear the first two seats (`CLASSIC_SEATS`).
-- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Players row: color and number tell eight apart.
+- **Nobody wears an outfit here.** The chickens draw from `Sheets::plain_chickens`, and the pause menu has no Profile row: color and number tell eight apart.
 
 ## Music (Crosswalk Carnival, 2026-11)
 
@@ -189,12 +195,10 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   teardown. Death/rewards use the game source and ring on. Restart requests a missing
   song, seeks this game's own song, and leaves an editor audition alone. Counts remain
   session-wide. Existing teardown and two-player ordering tests enforce this.
-- Bar/beat pulses retain 2/4 timing after sprite sync, under active chickens only.
-  Pause, game over, hidden/retired chickens and the round-clear beat remain silent
-  for grid pulses. Pause navigation keeps the localized labels and jam latch; no
+- Pause navigation keeps the localized labels and jam latch; no
   new locale key or overflowing hint is introduced.
 - GameMusic still reports missing-song failure/refusal and telemetry (hops, deaths,
-  homes, clears, jam_units, pulsed, refused; ?telemetry=1 or CHICKEN_COOP_TELEMETRY=1).
+  homes, clears, jam_units, refused; ?telemetry=1 or CHICKEN_COOP_TELEMETRY=1).
   There is no recorded fallback.
 - `assets/soundfonts/ai_chicken_coop.sf2` is original finite exact-key MIDI Evil
   synthesis, five declared slots, one layer per note, below 4 MiB. prepare_soundfont.sh
@@ -208,8 +212,8 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   slot and the `chicken-coop` game slot. The title's Settings and Language rows answer to this machine's
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
-- `dev` of the site serves `/games/chicken-coop/v18/`, with the modelled chickens, so
-  the next game build is v19. The next editor build uses `/playground/frogger/v11/`;
+- The build with the player creator is `/games/chicken-coop/v21/`, with the modelled chickens, so
+  the next game build is v22. The next editor build uses `/playground/frogger/v11/`;
   the site's editor is still v10, with the drawn ones. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 

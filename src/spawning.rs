@@ -20,7 +20,7 @@ use crate::gameplay::pose_chicken;
 use crate::gameplay::poses::{bun_pose, headbang_pose, pose_lane_crackers, write_pose, Pose};
 use crate::gameplay::rules::{bun_nest, initial_lane_positions};
 use crate::types::*;
-use crate::wardrobe::plumage;
+use crate::wardrobe::Bird;
 
 /// The components every animated art entity carries: the sheet's first cell as
 /// its sprite, the sheet's clips as its animation, and the anchor offset that
@@ -71,15 +71,16 @@ pub(crate) fn spawn_player(world: &mut World, sheets: &Sheets, index: usize) -> 
     spawn_chicken(world, &sheets.chickens[index], index)
 }
 
-/// A chicken drawn from `sheet`, in player `index`'s place.
-pub(crate) fn spawn_chicken(world: &mut World, sheet: &SpriteSheet, index: usize) -> EntityId {
-    let spec = &plumage(sheet).spec;
-    let (sprite, animation) = art_components(sheet, spec, PLAYER_DEPTH);
+/// `bird` in all it wears, in player `index`'s place.
+pub(crate) fn spawn_chicken(world: &mut World, bird: &Bird, index: usize) -> EntityId {
+    let spec = bird.spec;
+    let (sprite, animation) = art_components(&bird.sheet, spec, PLAYER_DEPTH);
     world
         .spawn()
         .with(Name::new(format!("Chicken P{}", index + 1)))
         .with(Transform2D::from_parts(Vec2::ZERO, 0.0, spec.scale()))
         .with(sprite)
+        .with(bird.worn.clone())
         .with(animation)
         .with(player_machine())
         .id()
@@ -208,9 +209,9 @@ pub(crate) fn spawn_seated(
     player: usize,
     slot: usize,
 ) -> EntityId {
-    let sheet = &sheets.chickens[player];
-    let spec = &plumage(sheet).spec;
-    let (sprite, animation) = art_components(sheet, spec, SEATED_DEPTH);
+    let bird = &sheets.chickens[player];
+    let spec = bird.spec;
+    let (sprite, animation) = art_components(&bird.sheet, spec, SEATED_DEPTH);
     let seated = world
         .spawn()
         .with(Name::new(format!("Seated {slot}")))
@@ -220,6 +221,7 @@ pub(crate) fn spawn_seated(
             spec.scale(),
         ))
         .with(sprite)
+        .with(bird.worn.clone())
         .with(animation)
         .id();
     write_pose(world, seated, headbang_pose(0.0));
@@ -321,31 +323,22 @@ pub(crate) fn place_on_start_tile(world: &mut World, entity: EntityId, start_col
     pose_chicken(world, entity, Facing::START, false);
 }
 
-/// Use the equipped bird's head for each life in the bottom band.
-pub(crate) fn spawn_life_icons(
-    world: &mut World,
-    sheets: &Sheets,
-    mode: GameMode,
-) -> Vec<EntityId> {
+/// The player's own bird once for each life in the bottom band. It stands still there.
+pub(crate) fn spawn_life_icons(world: &mut World, sheets: &Sheets, mode: GameMode) -> Vec<EntityId> {
     let mut icons = Vec::new();
-    for player in 0..mode.player_count() {
+    for (player, bird) in sheets.chickens.iter().enumerate().take(mode.player_count()) {
         for life in 0..STARTING_LIVES as usize {
-            let spec = &LIFE_ICON;
-            let (sprite, mut animation) = art_components(&sheets.life_icon, spec, LIFE_ICON_DEPTH);
-            let _ = animation.play(plumage(&sheets.chickens[player]).icon);
-            icons.push(
-                world
-                    .spawn()
-                    .with(Name::new(format!("Life P{} {life}", player + 1)))
-                    .with(Transform2D::from_parts(
-                        life_icon_position(mode, player, life),
-                        0.0,
-                        spec.scale(),
-                    ))
-                    .with(sprite)
-                    .with(animation)
-                    .id(),
-            );
+            let icon = world
+                .spawn()
+                .with(Name::new(format!("Life P{} {life}", player + 1)))
+                .with(Transform2D::from_parts(life_icon_position(mode, player, life), 0.0, bird.spec.scale()))
+                // By its cell and not its art: the row is laid out for either bird.
+                .with(bird.sheet.sprite().with_depth(LIFE_ICON_DEPTH))
+                .with(bird.worn.clone())
+                .with(bird.sheet.animation())
+                .id();
+            write_pose(world, icon, Pose::new(LIFE_ICON_CLIP, 0));
+            icons.push(icon);
         }
     }
     icons
@@ -356,7 +349,7 @@ pub(crate) fn life_icon_position(mode: GameMode, player: usize, life: usize) -> 
     let slot_width = WIN_W / mode.player_count() as f32;
     let first = match mode {
         GameMode::SinglePlayer => -(STARTING_LIVES as f32 - 1.0) * LIFE_ICON_PITCH / 2.0,
-        GameMode::TwoPlayerCoop | GameMode::RottenEgg => -WIN_W / 2.0 + slot_width * player as f32 + TIMER_BAR_MARGIN,
+        GameMode::TwoPlayerCoop | GameMode::RottenEgg => -WIN_W / 2.0 + slot_width * player as f32 + TIMER_BAR_MARGIN + LIFE_ICON_PITCH / 2.0,
     };
     Vec2::new(first + life as f32 * LIFE_ICON_PITCH, LIFE_ICON_Y)
 }
@@ -376,28 +369,6 @@ pub(crate) fn spawn_board(world: &mut World, sheets: &Sheets) -> Vec<BoardMap> {
             BoardMap { terrain, entity }
         })
         .collect()
-}
-
-/// Spawn the deforming grid the board is drawn under: the engine simulates
-/// and draws it, gameplay events ripple it.
-pub(crate) fn spawn_backdrop(world: &mut World, theme: &ChaosTheme) -> EntityId {
-    world
-        .spawn()
-        .with(Name::new("Grid Backdrop"))
-        .with(Transform2D::new(Vec2::ZERO))
-        .with(GridBackdrop {
-            draw_order: GridDrawOrder::OverSprites,
-            color: backdrop_color(theme),
-            ..GridBackdrop::default()
-        })
-        .id()
-}
-
-/// The grid's own colour at low alpha: the theme decides the hue, and the
-/// lattice reads over the art without veiling it.
-pub(crate) fn backdrop_color(theme: &ChaosTheme) -> Vec4 {
-    let grid = theme.grid_color;
-    Vec4::new(grid.x, grid.y, grid.z, BACKDROP_ALPHA)
 }
 
 /// Spawn a detached one-shot at `position` — a death's feather poof, or the
@@ -503,7 +474,7 @@ mod tests {
         // The composition anchor is a point on the nest's canvas: a sprite's
         // cell centre lands on it, whichever sheet it comes from.
         for player in 0..2 {
-            let spec = &plumage(&sheets.chickens[player]).spec;
+            let spec = sheets.chickens[player].spec;
             let seated = spawn_seated(&mut world, &sheets, player, 0);
             let position = world.get::<Transform2D>(seated).unwrap().position;
             let cell_center = position + spec.sprite_offset();

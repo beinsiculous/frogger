@@ -18,7 +18,7 @@ use engine_core::prelude::*;
 use crate::constants::*;
 use crate::effects;
 use crate::gameplay::rules::{resolve_hop, LANES};
-use crate::gameplay::{pose_chicken, ripple_grid};
+use crate::gameplay::pose_chicken;
 use crate::music::Moment;
 use crate::spawning;
 use crate::types::*;
@@ -89,7 +89,6 @@ impl FroggerGame {
 
         self.board_maps = spawning::spawn_board(ctx.world, &self.sheets);
         self.lanes = LANES.iter().map(|&def| spawning::spawn_lane(ctx.world, &self.sheets, def, self.chaos_mode, 0.0)).collect();
-        self.backdrop = Some(spawning::spawn_backdrop(ctx.world, &ChaosTheme::for_mode(self.chaos_mode)));
         let mut cast = RottenCast::spawn(ctx.world, &self.sheets, &rules);
         cast.lay_baskets(ctx.world, &self.sheets, &self.board_maps, &rules);
         cast.follow(ctx.world, &rules, self.music.since_beat);
@@ -156,14 +155,6 @@ impl FroggerGame {
             return;
         }
         let Some(playing) = &self.rotten.playing else { return };
-        let runners: Vec<Vec2> = (0..MAX_PARTY_SEATS)
-            .filter_map(|seat| playing.rules.chicken(seat))
-            .filter(|chicken| chicken.is_racing())
-            .map(Chicken::position)
-            .collect();
-        if playing.rules.phase == Phase::Racing {
-            self.music.pulse(ctx, &runners);
-        }
         if let Some(winners) = &playing.rules.winners {
             let winners: Vec<PlayerId> = winners.iter().copied().map(player).collect();
             for cue in result_cues(&self.rotten.seats, &winners) {
@@ -186,7 +177,7 @@ impl FroggerGame {
         }
     }
 
-    /// The burst, the ripple, the note and the phones' buzz each event has.
+    /// The burst, the note and the phones' buzz each event has.
     fn show_rotten_event(&mut self, ctx: &mut GameContext, event: RottenEvent) {
         let theme = ChaosTheme::for_mode(self.chaos_mode);
         let white = self.sheets.white;
@@ -206,7 +197,6 @@ impl FroggerGame {
                     ctx.particles.spawn_burst(at, &effects::soup_splash(&theme, white));
                 }
                 self.show_poof(ctx.world, at);
-                ripple_grid(ctx.world, at, GRID_IMPULSE_DEATH);
                 self.music.play(ctx, Moment::Death);
                 ctx.emit_room_cue(&RoomCue::haptic(player(seat), "hit"));
             }
@@ -214,13 +204,11 @@ impl FroggerGame {
                 let at = spawning::nest_center_at(playing.rules.basket_col(basket));
                 let burst = spawning::spawn_oneshot(ctx.world, "Arrival burst", &ARRIVAL_BURST, &self.sheets.arrival_burst, at, CELEBRATE_CLIP);
                 self.transient_visuals.push(burst);
-                ripple_grid(ctx.world, at, GRID_IMPULSE_HOME);
                 self.music.play(ctx, Moment::Home);
                 ctx.emit_room_cue(&RoomCue::haptic(player(seat), "score"));
             }
             RottenEvent::Hit { seat, egg, at } => {
                 ctx.particles.spawn_burst(at, &effects::egg_splat(&theme, white));
-                ripple_grid(ctx.world, at, GRID_IMPULSE_HOME);
                 self.music.play(ctx, Moment::Death);
                 ctx.emit_room_cue(&RoomCue::haptic(player(seat), "hit"));
                 ctx.emit_room_cue(&RoomCue::haptic(player(egg), "score"));

@@ -28,7 +28,7 @@ pub(crate) struct Pose {
 }
 
 impl Pose {
-    fn new(clip: &'static str, frame: usize) -> Self {
+    pub(crate) fn new(clip: &'static str, frame: usize) -> Self {
         Self { clip, frame }
     }
 }

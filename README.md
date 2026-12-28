@@ -16,26 +16,22 @@ cargo test                   # run the headless suite
 
 The same build runs in the browser at [beinsiculous.com/playground/chicken-coop/](https://beinsiculous.com/playground/chicken-coop/): the game inside the editor, layout only — the rules are compiled in and nothing you change there persists.
 
-## Players
+## Profile
 
-Play immediately as a guest or open **Players** on the title screen. Use
-the arrows and Enter or the D-pad and A to choose a seat, create a player,
-pick a look and **Apply**. You can type a name or choose letters on screen.
-Each local player can have a different name and outfit.
+The first match asks who is playing, one picture at a time: one to three letters, a
+color, a look, and what to wear. A player who is already saved goes straight into the match.
+Everything on screen calls you by your letters, in your color.
 
-Guests start with a round speckled hen for P1 and a tall barred hen for P2.
-Either player can pick either bird, then try a chef hat or cracked eggshell.
-Watch your hats hop all four ways. Each bird in a nest keeps the hat it wore
-when it arrived, even if you change hats on the next crossing.
+Pick either bird, then mix a hat, something for the neck and clothes: a pink
+mohawk with a suit, or a straw hat with overalls. Each bird in a nest keeps
+what it wore when it arrived, even if you change on the next crossing.
 
-Pause with Escape or Start and open **Players** to change gear mid-match.
-Choose **Cancel** to keep your previous look. **Animate** and **Step pose**
-let you inspect the outfit at your own pace. Change seats and names at the
-title screen.
+Choose **Profile** on the title screen or in the pause menu to change any of it. New
+letters show from the next match. Nothing needs a keyboard, but you can type your letters.
 
-Named players save locally for this game. Guest outfits last for the session.
-If the game reports **Session only**, your changes will last until you leave.
-Everyone on the device shares scores and achievements.
+On the site a player belongs to your site profile and follows you from game to game. The
+desktop game keeps its own. If the game says **Session only**, changes last until you
+leave. Everyone on the device shares scores and achievements.
 
 ## Controls
 
