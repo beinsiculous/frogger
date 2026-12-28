@@ -213,7 +213,7 @@ Tempo 152 BPM, explicit 2/4, 480 PPQ; integer MIDI tempo 394737 microseconds giv
   devices only (`MenuInput::read_local_title_confirm`), never to a Party Room guest. `settings_tests.rs`
   holds it.
 - The build with the player creator is `/games/chicken-coop/v21/`, with the modelled chickens.
-  v22 adds outfits, letters and colors in Rotten Egg, and v23 adds touch interruption handling. The next game build is v24. The editor, with the same chickens, is
+  v22 adds outfits, letters and colors in Rotten Egg, and v23 adds touch interruption handling. v24 says what letters are for and names each color. The next game build is v25. The editor, with the same chickens, is
   `/playground/frogger/v11/`; its next build is v12. Keep the previous playable version for rollback. The checks in
   `src/web_entry.rs` must agree for every later release.
 
