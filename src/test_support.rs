@@ -15,6 +15,7 @@ use engine_core::test_support::{DrawCommand, GameHarness, InputEvent};
 use crate::constants::*;
 use crate::gameplay::rules::{attempt_timer, is_water_row, wrap_lane_x, LANES};
 use crate::types::*;
+use crate::wardrobe::Bird;
 
 pub(crate) const FRAME: f32 = 1.0 / 60.0;
 
@@ -78,8 +79,8 @@ pub(crate) fn headless_sheet(spec: &SheetSpec) -> SpriteSheet {
 pub(crate) fn headless_sheets() -> Sheets {
     Sheets {
         chickens: [
-            headless_sheet(&CHICKEN_ROUND),
-            headless_sheet(&CHICKEN_TALL),
+            Bird { spec: &CHICKEN_ROUND, sheet: headless_sheet(&CHICKEN_ROUND), worn: WornSprites::default() },
+            Bird { spec: &CHICKEN_TALL, sheet: headless_sheet(&CHICKEN_TALL), worn: WornSprites::default() },
         ],
         ..Sheets::default()
     }

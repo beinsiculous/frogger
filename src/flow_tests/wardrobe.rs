@@ -10,8 +10,27 @@ fn sprite(run: &Run, entity: EntityId) -> &Sprite {
     run.world().get::<Sprite>(entity).unwrap()
 }
 
-fn texture(run: &Run, index: usize) -> u32 {
-    sprite(run, chicken(run, index)).texture_handle
+/// What is drawn for `entity`: its own sheet and all that is worn over it.
+fn look_of(run: &Run, entity: EntityId) -> (u32, WornSprites) {
+    let worn = run.world().get::<WornSprites>(entity).expect("a bird always wears something");
+    (sprite(run, entity).texture_handle, worn.clone())
+}
+
+fn look(run: &Run, index: usize) -> (u32, WornSprites) {
+    look_of(run, chicken(run, index))
+}
+
+/// The sheets drawn for a look, without the folder and the ending they share.
+fn sheets(run: &mut Run, look: &(u32, WornSprites)) -> Vec<String> {
+    let handles: Vec<u32> = std::iter::once(look.0).chain(look.1.into_iter().map(|piece| piece.texture_handle)).collect();
+    let mut names = Vec::new();
+    run.context(|_, ctx| {
+        for handle in &handles {
+            let path = ctx.assets.texture_path(*handle).expect("a loaded sheet");
+            names.push(path.trim_start_matches("sprites/ai_chicken_").trim_end_matches("_3d.png").to_owned());
+        }
+    });
+    names
 }
 
 fn change(run: &mut Run, index: usize, feather: bool, gear: KeyCode, save: bool) {
@@ -71,33 +90,33 @@ fn the_gear_changes_mid_hop_without_a_second_hop_or_time_passing() {
     };
     let before = state(&run);
     assert_eq!(clip_of(run.world(), actor), Some(Facing::East.jump_state()));
-    let bare = texture(&run, 1);
-    let first = texture(&run, 0);
+    let bare = look(&run, 1);
+    let first = look(&run, 0);
     assert_ne!(first, bare);
     change(&mut run, 1, true, ArrowLeft, true);
     assert_eq!(state(&run), before);
-    let cap = texture(&run, 1);
+    let cap = look(&run, 1);
     assert_ne!(cap, bare);
-    assert_eq!(texture(&run, 0), first);
+    assert_eq!(look(&run, 0), first);
     assert_eq!(sprite(&run, actor).offset, CHICKEN_ROUND.sprite_offset());
-    let clip = crate::wardrobe::plumage(&run.game().sheets.chickens[1]).icon;
-    assert_eq!(clip, "round_shell");
-    for &icon in run.game().life_icons.iter().skip(STARTING_LIVES as usize) {
-        assert_eq!(clip_of(run.world(), icon).as_deref(), Some(clip));
+    assert_eq!(sheets(&mut run, &cap), ["speckle_bare", "speckle_gear_studs", "speckle_gear_bowler"]);
+    for (index, &icon) in run.game().life_icons.iter().enumerate() {
+        assert_eq!(look_of(&run, icon), if index < STARTING_LIVES as usize { first.clone() } else { cap.clone() });
+        assert_eq!(sprite(&run, icon).offset, Vec2::ZERO, "it stays in its row");
     }
     run.tap(Escape);
     change(&mut run, 1, false, ArrowRight, false);
-    assert_eq!(texture(&run, 1), cap);
+    assert_eq!(look(&run, 1), cap);
     run.tap(Escape);
     change(&mut run, 1, false, ArrowRight, true);
-    assert_ne!(texture(&run, 1), cap);
-    assert_eq!(run.game().sheets.chickens[1].path, CHICKEN_ROUND.path);
-    assert_eq!(texture(&run, 1), first);
+    assert_ne!(look(&run, 1), cap);
+    assert_eq!(run.game().sheets.chickens[1].sheet.path, CHICKEN_ROUND.path);
+    assert_eq!(look(&run, 1), first);
 }
 
 #[test]
 fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
-    use engine_core::players::{Outfit, Roster, Seat};
+    use engine_core::players::{GearSlot, Outfit, Roster, Seat};
     let mut run = title_harness();
     let mut roster = Roster::default();
     let mut draft = roster.players().clone();
@@ -105,7 +124,13 @@ fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
         .create("Kit", Outfit::new("barred", Some("shell")))
         .unwrap();
     let sky = draft
-        .create("Sky", Outfit::new("speckle", Some("chef")))
+        .create(
+            "Sky",
+            Outfit::new("speckle", None)
+                .with(GearSlot::Head, Some("mohawk"))
+                .with(GearSlot::Neck, Some("tie"))
+                .with(GearSlot::Body, Some("suit")),
+        )
         .unwrap();
     draft.select(Seat::One, Some(kit)).unwrap();
     draft.select(Seat::Two, Some(sky)).unwrap();
@@ -113,62 +138,55 @@ fn the_first_crossing_after_reload_matches_both_birds_and_their_lives() {
     run.context(|game, ctx| {
         game.wardrobe = Some(crate::wardrobe::load_for_roster(
             ctx,
-            &game.sheets.chickens[0],
+            &game.sheets.chickens[0].sheet,
             roster,
         ));
     });
     for key in [ArrowDown, Enter, Enter] {
         run.tap(key);
     }
-    let textures = [0, 1].map(|index| texture(&run, index));
-    run.context(|_, ctx| {
-        assert_eq!(
-            textures.map(|handle| ctx.assets.texture_path(handle)),
-            [
-                Some("sprites/ai_chicken_barred_shell_overhead_3d.png"),
-                Some("sprites/ai_chicken_speckle_chef_overhead_3d.png")
-            ]
-        );
-    });
+    let looks = [0, 1].map(|index| look(&run, index));
+    // Kit was saved when a bird had one piece of gear and no slots.
+    assert_eq!(sheets(&mut run, &looks[0]), ["barred_bare", "barred_gear_studs", "barred_gear_shell"]);
+    assert_eq!(sheets(&mut run, &looks[1]), ["speckle_bare", "speckle_gear_suit", "speckle_gear_tie", "speckle_gear_mohawk"]);
     assert_eq!(run.game().life_icons.len(), 2 * STARTING_LIVES as usize);
     for (index, &icon) in run.game().life_icons.iter().enumerate() {
-        let expected = ["tall_shell", "round_chef"][index / STARTING_LIVES as usize];
-        assert_eq!(clip_of(run.world(), icon).as_deref(), Some(expected));
+        assert_eq!(look_of(&run, icon), looks[index / STARTING_LIVES as usize]);
     }
 }
 
 #[test]
 fn each_nest_keeps_the_arriving_hat_until_round_clear() {
     let mut run = harness(GameMode::SinglePlayer, ChaosMode::Normal);
-    let bare = texture(&run, 0);
+    let bare = look(&run, 0);
     change(&mut run, 0, false, ArrowRight, true);
-    let chef = texture(&run, 0);
+    let chef = look(&run, 0);
     assert_ne!(chef, bare);
     run.tap(Escape);
     fill_nest(&mut run, 0);
     let seated = run.game().seated[0].unwrap();
-    assert_eq!(sprite(&run, seated).texture_handle, chef);
+    assert_eq!(look_of(&run, seated), chef);
     let score = run.game().score;
     change(&mut run, 0, false, ArrowRight, true);
-    let shell = texture(&run, 0);
-    assert!(![chef, bare].contains(&shell));
+    let shell = look(&run, 0);
+    assert!(![&chef, &bare].contains(&&shell));
     assert_eq!(run.game().homes, [true, false, false, false, false]);
     assert_eq!(run.game().score, score);
     assert_eq!(run.game().seated[0], Some(seated));
-    assert_eq!(sprite(&run, seated).texture_handle, chef);
+    assert_eq!(look_of(&run, seated), chef);
     assert_eq!(clip_of(run.world(), seated).as_deref(), Some(HEADBANG_CLIP));
     run.tap(Escape);
     for slot in 1..5 {
         fill_nest(&mut run, slot);
         let entity = run.game().seated[slot].unwrap();
-        assert_eq!(sprite(&run, entity).texture_handle, shell);
+        assert_eq!(look_of(&run, entity), shell);
     }
     assert!(round_clear_unlocked(&run));
-    assert_eq!(sprite(&run, seated).texture_handle, chef);
+    assert_eq!(look_of(&run, seated), chef);
     step_until_beat_clears(&mut run);
     assert_eq!(run.game().round, 2);
     assert!(run.game().seated.iter().all(Option::is_none));
-    assert_eq!(texture(&run, 0), shell);
+    assert_eq!(look(&run, 0), shell);
 }
 
 #[test]
@@ -177,10 +195,10 @@ fn changing_hats_while_hidden_does_not_restore_a_lost_life_or_end_the_wait() {
     run.context(|game, ctx| game.kill_chicken(ctx, 0, DeathCause::Timeout));
     run.step(FRAME, &[]);
     let actor = chicken(&run, 0);
-    let bare = texture(&run, 0);
+    let bare = look(&run, 0);
     let wait = run.game().chickens[0].respawn_timer;
     change(&mut run, 0, false, ArrowRight, true);
-    let chef = texture(&run, 0);
+    let chef = look(&run, 0);
     assert_ne!(chef, bare);
     assert_eq!(run.game().chickens[0].respawn_timer, wait);
     assert!(!sprite(&run, actor).visible);
@@ -190,7 +208,7 @@ fn changing_hats_while_hidden_does_not_restore_a_lost_life_or_end_the_wait() {
         run.step(FRAME, &[]);
     }
     assert!(sprite(&run, actor).visible);
-    assert_eq!(texture(&run, 0), chef);
+    assert_eq!(look(&run, 0), chef);
     assert_eq!(run.game().chickens[0].lives, STARTING_LIVES - 1);
 }
 
@@ -256,18 +274,19 @@ fn an_idle_remote_taking_over_seat_two_cancels_the_draft_and_removes_that_seat()
     assert!(!shows(&run, "Seat"));
 }
 
-#[test]
-fn a_missing_barred_bird_still_allows_two_numbered_guests() {
+/// The game on a copy of its assets that lacks `missing`.
+fn run_without(missing: &str) -> Run {
     use std::fs;
     let base = crate::test_support::asset_base();
-    let temporary = std::env::temp_dir().join(format!("coop_speckles_{}", std::process::id()));
+    let name = missing.rsplit('/').next().unwrap();
+    let temporary = std::env::temp_dir().join(format!("coop_without_{name}_{}", std::process::id()));
     fs::create_dir(&temporary).unwrap();
     for folder in ["sprites", "fonts", "locales"] {
         let destination = temporary.join(folder);
         fs::create_dir(&destination).unwrap();
         for file in fs::read_dir(base.join(folder)).unwrap() {
             let file = file.unwrap();
-            if file.path().is_file() && file.path() != base.join(CHICKEN_TALL.path) {
+            if file.path().is_file() && file.path() != base.join(missing) {
                 fs::copy(file.path(), destination.join(file.file_name())).unwrap();
             }
         }
@@ -276,17 +295,48 @@ fn a_missing_barred_bird_still_allows_two_numbered_guests() {
     let mut run = GameHarness::new(FroggerGame::default(), config);
     run.step(FRAME, &[]);
     fs::remove_dir_all(temporary).unwrap();
+    run
+}
+
+#[test]
+fn a_missing_crest_is_left_off_and_costs_the_barred_bird_nothing_else() {
+    let mut run = run_without("sprites/ai_chicken_barred_gear_crest_3d.png");
+    let plain = run.game().sheets.plain_chickens[1].clone();
+    assert_eq!((plain.sheet.path.as_str(), plain.worn.into_iter().count()), (CHICKEN_TALL.path, 1));
     start_match(&mut run, GameMode::TwoPlayerCoop, ChaosMode::Normal);
     run.step(FRAME, &[]);
-    assert_eq!(texture(&run, 0), texture(&run, 1));
+    let second = look(&run, 1);
+    assert_eq!(sheets(&mut run, &second), ["barred_bare", "barred_gear_studs"]);
+    let first = look(&run, 0);
+    assert_eq!(sheets(&mut run, &first), ["speckle_bare", "speckle_gear_studs", "speckle_gear_crest"]);
+}
+
+#[test]
+fn an_emptying_timer_still_hides_the_birds_behind_it() {
+    let mut run = title_harness();
+    start_match(&mut run, GameMode::SinglePlayer, ChaosMode::Normal);
+    run.context(|game, _| game.chickens[0].timer *= 0.3);
+    run.step(FRAME, &[]);
+    let solid = run.ui_commands().iter().any(|command| {
+        matches!(command, DrawCommand::Rect { bounds, color, .. } if bounds.height == TIMER_BAR_H && color.a == 1.0)
+    });
+    assert!(solid);
+}
+
+#[test]
+fn a_missing_barred_bird_still_allows_two_numbered_guests() {
+    let mut run = run_without(CHICKEN_TALL.path);
+    start_match(&mut run, GameMode::TwoPlayerCoop, ChaosMode::Normal);
+    run.step(FRAME, &[]);
+    assert_eq!(look(&run, 0), look(&run, 1));
     assert!(run
         .game()
         .sheets
         .chickens
         .iter()
-        .all(|sheet| sheet.path == CHICKEN_ROUND.path));
+        .all(|bird| bird.sheet.path == CHICKEN_ROUND.path));
     for &icon in &run.game().life_icons {
-        assert_eq!(clip_of(run.world(), icon).as_deref(), Some("round"));
+        assert_eq!(look_of(&run, icon), look(&run, 0));
     }
     for seat in ["P1", "P2"] {
         assert_eq!(seat_fonts(&run, seat).len(), 2, "timer and bird for {seat}");

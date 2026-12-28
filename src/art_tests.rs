@@ -382,7 +382,12 @@ fn test_a_spawned_lane_and_nest_are_owned_by_the_game() {
 /// The opaque pixels of `clip`'s frames in `spec`'s PNG, one column mask and one
 /// row mask a frame, across the cell.
 fn drawn_masks(spec: &SheetSpec, clip: &str) -> Vec<([bool; 48], [bool; 48])> {
-    let png = image::open(crate::test_support::asset_base().join(spec.path)).expect("the sheet is synced").to_rgba8();
+    // As the bird comes, in its crest and its studs.
+    let layers = ["_bare_", "_gear_studs_", "_gear_crest_"].map(|layer| {
+        let path = crate::test_support::asset_base().join(spec.path.replace("_bare_", layer));
+        image::open(path).expect("the sheet is synced").to_rgba8()
+    });
+    let png = &layers[0];
     let across = png.width() / 48;
     let sheet = sidecar(spec).sheet;
     let (_, clip) = sheet.clips.iter().find(|(name, _)| name == clip).expect("the clip");
@@ -390,7 +395,7 @@ fn drawn_masks(spec: &SheetSpec, clip: &str) -> Vec<([bool; 48], [bool; 48])> {
         let mut masks = ([false; 48], [false; 48]);
         for y in 0..48 {
             for x in 0..48 {
-                if png.get_pixel(cell % across * 48 + x, cell / across * 48 + y)[3] > 0 {
+                if layers.iter().any(|layer| layer.get_pixel(cell % across * 48 + x, cell / across * 48 + y)[3] > 0) {
                     masks.0[x as usize] = true;
                     masks.1[y as usize] = true;
                 }
@@ -426,16 +431,13 @@ fn test_the_chickens_boxes_and_the_hit_box_are_what_their_sheets_draw() {
         assert_eq!(spec.bounds, (from, to), "{}", spec.path);
     }
     assert_eq!(narrowest, CHICKEN_HEAD_ON_WIDTH, "the hit box is the narrowest a bird is drawn");
-    // And no frame of any bird, dressed or bare, leaves the box standing out past it.
-    let dressed = ["speckle", "speckle_chef", "speckle_shell", "barred", "barred_chef", "barred_shell"];
-    for look in dressed {
-        let path: &'static str = format!("sprites/ai_chicken_{look}_overhead_3d.png").leak();
-        let spec = SheetSpec { path, ..CHICKEN_ROUND };
+    // And no frame of either bird leaves the box standing out past it. What it wears only adds to it.
+    for spec in [&CHICKEN_ROUND, &CHICKEN_TALL] {
         for facing in Facing::ALL {
             for clip in [facing.idle_state(), facing.jump_state()] {
-                for (columns, _) in drawn_masks(&spec, &clip) {
+                for (columns, _) in drawn_masks(spec, &clip) {
                     let (left, right) = span(&columns);
-                    assert!(left <= 24.0 - CHICKEN_HALF && right >= 24.0 + CHICKEN_HALF, "{look} {clip}: {left} to {right}");
+                    assert!(left <= 24.0 - CHICKEN_HALF && right >= 24.0 + CHICKEN_HALF, "{clip}: {left} to {right}");
                 }
             }
         }

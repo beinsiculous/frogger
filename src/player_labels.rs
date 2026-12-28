@@ -6,6 +6,10 @@ use engine_core::{
     prelude::*,
 };
 
+/// A name's row beside the lives, and how far it stands over the timer bar.
+const NAME_HEIGHT: f32 = 24.0;
+const NAME_GAP: f32 = 2.0;
+
 impl FroggerGame {
     pub(crate) fn draw_players(&self, ctx: &mut GameContext, board: hud::Board) {
         let Some(players) = &self.wardrobe else {
@@ -20,11 +24,11 @@ impl FroggerGame {
                     spawning::life_icon_position(self.mode, index, (STARTING_LIVES - 1) as usize);
                 let left = WIN_W * 0.5 + last.x + LIFE_ICON_PITCH * 0.5;
                 let right = WIN_W * (index + 1) as f32 / count as f32 - HUD_TEXT_MARGIN;
-                let top = WIN_H * 0.5 - last.y - 12.;
+                let top = WIN_H - (BAND + TIMER_BAR_H) * 0.5 - NAME_HEIGHT - NAME_GAP;
                 draw_name(
                     ctx.ui,
                     &name,
-                    board.rect(Rect::new(left, top, right - left, 24.)),
+                    board.rect(Rect::new(left, top, right - left, NAME_HEIGHT)),
                     TextAlign::Left,
                     Color::WHITE,
                 );

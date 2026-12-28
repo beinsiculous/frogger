@@ -51,12 +51,12 @@ const CHICKEN_ROUND_BOUNDS: (Vec2, Vec2) = (Vec2::new(4.0, 2.0), Vec2::new(44.0,
 const CHICKEN_TALL_BOUNDS: (Vec2, Vec2) = (Vec2::new(5.0, 2.0), Vec2::new(43.0, 44.0));
 
 pub(crate) const CHICKEN_ROUND: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_speckle_overhead_3d.png",
+    path: "sprites/ai_chicken_speckle_bare_3d.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_ROUND_BOUNDS,
 };
 pub(crate) const CHICKEN_TALL: SheetSpec = SheetSpec {
-    path: "sprites/ai_chicken_barred_overhead_3d.png",
+    path: "sprites/ai_chicken_barred_bare_3d.png",
     cell: CHICKEN_CELL,
     bounds: CHICKEN_TALL_BOUNDS,
 };
@@ -124,13 +124,6 @@ pub(crate) const FEATHER_POOF: SheetSpec = SheetSpec {
     cell: Vec2::new(64.0, 64.0),
     bounds: (Vec2::new(6.0, 13.0), Vec2::new(57.0, 60.0)),
 };
-/// One chicken's head, drawn in the band once per life.
-pub(crate) const LIFE_ICON: SheetSpec = SheetSpec {
-    path: "sprites/ai_coop_outfits_32x32.png",
-    cell: Vec2::new(32.0, 32.0),
-    bounds: (Vec2::new(6.0, 4.0), Vec2::new(27.0, 28.0)),
-};
-
 const TILE_CELL: Vec2 = Vec2::new(48.0, 48.0);
 const WHOLE_TILE: (Vec2, Vec2) = (Vec2::ZERO, TILE_CELL);
 
@@ -207,22 +200,21 @@ pub(crate) const ROUND_CLEAR_BEAT: f32 = 1.0;
 pub(crate) const TOP_BAND_TEXT_Y: f32 = 16.0;
 pub(crate) const HUD_TEXT_MARGIN: f32 = 24.0;
 pub(crate) const TIMER_BAR_H: f32 = 14.0;
-const TIMER_BAR_HALF_H: f32 = TIMER_BAR_H / 2.0;
 pub(crate) const TIMER_BAR_MARGIN: f32 = 60.0;
+/// The empty part of a timer bar.
+pub(crate) const TIMER_TRACK: Color = Color::new(0.08, 0.07, 0.12, 1.0);
 /// How much room a player's label takes off the left of their timer bar.
 pub(crate) const TIMER_LABEL_GUTTER: f32 = 28.0;
 /// How far the chaos mode's banner sits under the board's bottom edge.
 pub(crate) const BANNER_INSET: f32 = 14.0;
-/// The life-icon row: one world sprite per life, centred over its player's
-/// slot on the band's inner half — above the timer bar, so the art clears the
-/// bar below it and the chaos banner under the window edge.
+/// The life row: the player's own bird once per life, in all it wears, standing behind the timer
+/// bar so that a whole bird fits between the board and the window's edge.
 pub(crate) const LIFE_ICON_PITCH: f32 = 40.0;
-const LIFE_ICON_GAP: f32 = 2.0;
-pub(crate) const LIFE_ICON_Y: f32 = -(WIN_H / 2.0)
-    + BAND / 2.0
-    + TIMER_BAR_HALF_H
-    + LIFE_ICON_GAP
-    + (LIFE_ICON.bounds.1.y - LIFE_ICON.bounds.0.y) / 2.0;
+pub(crate) const LIFE_ICON_CLIP: &str = "idle_south";
+/// The empty pixels over a bird's tallest hat, which may reach over the board's bottom edge.
+pub(crate) const LIFE_ICON_HEADROOM: f32 = 3.0;
+/// The middle of the bird's cell.
+pub(crate) const LIFE_ICON_Y: f32 = -(WIN_H / 2.0) + BAND + LIFE_ICON_HEADROOM - CHICKEN_CELL.y / 2.0;
 
 // --- Draw depths, in one nesting order ----------------------------------------------
 /// The floor and the coop wall. They never overlap — the wall is the home row

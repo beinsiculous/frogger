@@ -16,15 +16,19 @@ The game depends on the `insiculous_2d` engine by relative path (`../../insiculo
 
 ## Local players
 
-`wardrobe.rs` matches each bird with a body anchor and a life icon. Guests
-start round and speckled on P1, tall and barred on P2. Either seat can wear
-either outfit. Keep the live hop on the same frame, move its drawing offset with the build and leave
+`wardrobe.rs` dresses each bird in up to three pieces: body, neck and head. Every
+piece is its own sheet with the bare bird's grid and clips, laid over it by the
+engine's `WornSprites`, so a new piece is one sheet per bird, a line in `GEAR`, its
+slot and its two names. An empty neck or head shows the studs or the crest, which
+are sheets too and which no menu lists. The life row shows the player's own bird
+once per life. Guests start round and speckled on P1, tall and barred on P2. Either
+seat can wear anything. Keep the live hop on the same frame, move its drawing offset with the build and leave
 `CHICKEN_HALF` fixed. A seated sprite takes its own copy at arrival and stays
 untouched until round clear. `player_labels.rs` draws names beside the lives
 and places numbers at the birds' feet to leave the next lane visible. Names
 and seat numbers keep the body font. The rest of the HUD uses the active
-locale. The bare speckled sheet and all life icons must load. If the barred
-base is missing, Players reports unavailable looks and both guests can
+locale. Only the bare speckled sheet must load. Missing studs or a missing crest are left
+off. If the barred base is missing, Players reports unavailable looks and both guests can
 still play as numbered speckled birds.
 
 The title menu allows changes to both seats. Pause allows outfit changes for
@@ -132,7 +136,7 @@ wall. In-game the game is **Chicken Coop** (`title.window` in both locale files)
 - **The round-clear beat** and **the posed danger** are the two behaviours this re-skin added; the
   Architecture section above carries both. The turtle and bun *timings* did not change — they gained
   drawn lead-ins.
-- **The chickens are baked from 3D models** (`_overhead_3d` sheets, DEION_STYLE.md §9). The model's script is the master; a fix is made there, baked, and synced in. The life icons and the title art are still drawn.
+- **The chickens are baked from 3D models** (the `ai_chicken_*_3d` sheets, DEION_STYLE.md §9). The model's script is the master; a fix is made there, baked, and synced in. The title art is placed from the same models.
 - **Style SSOT:** `deion_assets/DEION_STYLE.md` via the `deion_assets -> ../../deion_assets`
   symlink. AI art is quarantined (`ai_` prefix, `deion_assets/ai/` only). See §6 of
   `deion_assets/DEION_STYLE.md` for the policy on free and paid releases.

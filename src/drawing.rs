@@ -282,7 +282,7 @@ impl FroggerGame {
     }
 
     /// Bottom band: one attempt-timer bar per chicken (P1 left, P2 right),
-    /// with that player's life icons riding above it. Every position comes
+    /// with that player's birds standing behind it. Every position comes
     /// from `hud`, so the bars stay on the board however the window is sized.
     fn draw_timer_bars(&self, ctx: &mut GameContext, board: hud::Board) {
         let full = attempt_timer(self.chaos_mode);
@@ -302,6 +302,8 @@ impl FroggerGame {
             } else {
                 Color::new(0.4, 0.95, 0.5, 1.0)
             };
+            // Solid, so that the birds of the life row stay behind it as it empties.
+            ctx.ui.rect(bar, crate::constants::TIMER_TRACK);
             ctx.ui.rect_border(
                 bar,
                 Color::new(0.5, 0.5, 0.55, 1.0),

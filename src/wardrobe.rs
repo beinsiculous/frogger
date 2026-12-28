@@ -1,76 +1,59 @@
-//! Match a bird with the head on its life counter. A nesting bird gets a
-//! separate sprite, so a later change only dresses the bird still in play.
+//! What the two birds wear: a piece on the body, one round the neck and one on the head, each its own
+//! sheet laid over the bare bird. A nesting bird is a separate entity, so a later change only dresses
+//! the bird still in play.
 use crate::{
     constants::{CHICKEN_ROUND, CHICKEN_TALL, STARTING_LIVES},
     types::{FroggerGame, GameMode},
 };
 use engine_core::{
-    players::{Roster, Seat},
-    players_menu::{wear, Choice, Entry, Preview, SheetLook, Wardrobe},
+    players::{GearSlot, Outfit, Roster, Seat},
+    players_menu::{matching_sheet, wear, Base, Choice, Entry, GearRules, Preview, Slot, Wardrobe},
     prelude::*,
 };
 
-pub(crate) struct Plumage {
-    pub(crate) spec: SheetSpec,
-    pub(crate) icon: &'static str,
+/// A bird and what it wears, in the order that is laid over it.
+#[derive(Clone)]
+pub(crate) struct Bird {
+    pub(crate) spec: &'static SheetSpec,
+    pub(crate) sheet: SpriteSheet,
+    pub(crate) worn: WornSprites,
 }
 
-const CHEF: Choice = Choice::new("chef", "players.gear.chef", "Chef hat");
-const SHELL: Choice = Choice::new("shell", "players.gear.shell", "Eggshell");
+impl Bird {
+    pub(crate) fn placeholder() -> Self {
+        Self { spec: &CHICKEN_ROUND, sheet: SpriteSheet::placeholder(), worn: WornSprites::default() }
+    }
+}
 
-const SPECKLED: [Plumage; 3] = [
-    Plumage {
-        spec: CHICKEN_ROUND,
-        icon: "round",
-    },
-    Plumage {
-        spec: SheetSpec {
-            path: "sprites/ai_chicken_speckle_chef_overhead_3d.png",
-            ..CHICKEN_ROUND
-        },
-        icon: "round_chef",
-    },
-    Plumage {
-        spec: SheetSpec {
-            path: "sprites/ai_chicken_speckle_shell_overhead_3d.png",
-            ..CHICKEN_ROUND
-        },
-        icon: "round_shell",
-    },
-];
-const BARRED: [Plumage; 3] = [
-    Plumage {
-        spec: CHICKEN_TALL,
-        icon: "tall",
-    },
-    Plumage {
-        spec: SheetSpec {
-            path: "sprites/ai_chicken_barred_chef_overhead_3d.png",
-            ..CHICKEN_TALL
-        },
-        icon: "tall_chef",
-    },
-    Plumage {
-        spec: SheetSpec {
-            path: "sprites/ai_chicken_barred_shell_overhead_3d.png",
-            ..CHICKEN_TALL
-        },
-        icon: "tall_shell",
-    },
+/// Each bird's saved name, which its sheets are named by too, and its bare sheet.
+const BIRDS: [(Choice, &SheetSpec); 2] = [
+    (Choice::new("speckle", "players.look.speckle", "Speckled"), &CHICKEN_ROUND),
+    (Choice::new("barred", "players.look.barred", "Barred"), &CHICKEN_TALL),
 ];
 
-const BIRDS: [SheetLook; 2] = [
-    SheetLook {
-        choice: Choice::new("speckle", "players.look.speckle", "Speckled"),
-        bare: SPECKLED[0].spec,
-        gear: &[(CHEF, SPECKLED[1].spec), (SHELL, SPECKLED[2].spec)],
-    },
-    SheetLook {
-        choice: Choice::new("barred", "players.look.barred", "Barred"),
-        bare: BARRED[0].spec,
-        gear: &[(CHEF, BARRED[1].spec), (SHELL, BARRED[2].spec)],
-    },
+const GEAR: [Choice; 12] = [
+    Choice::new("vest", "players.gear.vest", "Studded vest"),
+    Choice::new("apron", "players.gear.apron", "Apron"),
+    Choice::new("overalls", "players.gear.overalls", "Overalls"),
+    Choice::new("suit", "players.gear.suit", "Suit"),
+    Choice::new("chain", "players.gear.chain", "Chain"),
+    Choice::new("bandana", "players.gear.bandana", "Bandana"),
+    Choice::new("tie", "players.gear.tie", "Tie"),
+    Choice::new("chef", "players.gear.chef", "Chef hat"),
+    Choice::new("shell", "players.gear.shell", "Eggshell"),
+    Choice::new("mohawk", "players.gear.mohawk", "Pink mohawk"),
+    Choice::new("straw", "players.gear.straw", "Straw hat"),
+    Choice::new("bowler", "players.gear.bowler", "Bowler"),
 ];
+const SLOTS: [Slot; 3] = [
+    Slot { worn_on: GearSlot::Head, name: Choice::new("head", "players.slot.head", "Head"), gear: &["chef", "shell", "mohawk", "straw", "bowler"] },
+    Slot { worn_on: GearSlot::Neck, name: Choice::new("neck", "players.slot.neck", "Neck"), gear: &["chain", "bandana", "tie"] },
+    Slot { worn_on: GearSlot::Body, name: Choice::new("body", "players.slot.body", "Body"), gear: &["vest", "apron", "overalls", "suit"] },
+];
+const RULES: GearRules = GearRules { slots: &SLOTS, clashes: &[] };
+/// What a bird has round its neck and on its head until a player picks something else.
+const STUDS: &str = "studs";
+const CREST: &str = "crest";
 
 const POSES: [Choice; 5] = [
     Choice::new("idle_south", "players.pose.roost", "Roost"),
@@ -80,40 +63,80 @@ const POSES: [Choice; 5] = [
     Choice::new("jump_west", "players.pose.west", "Hop left"),
 ];
 
-pub(crate) fn plumage(sheet: &SpriteSheet) -> &'static Plumage {
-    SPECKLED
-        .iter()
-        .chain(&BARRED)
-        .find(|bird| bird.spec.path == sheet.path)
-        .unwrap_or(&SPECKLED[0])
+fn gear_path(bird: &str, piece: &str) -> String {
+    format!("sprites/ai_chicken_{bird}_gear_{piece}_3d.png")
 }
 
+/// The pieces `outfit` shows, innermost first.
+fn pieces(outfit: &Outfit) -> impl Iterator<Item = &str> {
+    let neck = outfit.piece(GearSlot::Neck).unwrap_or(STUDS);
+    let head = outfit.piece(GearSlot::Head).unwrap_or(CREST);
+    outfit.piece(GearSlot::Body).into_iter().chain([neck, head])
+}
+
+/// Whether the game still starts without `path`: the bare speckled bird is all it needs.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn optional_asset(path: &str) -> bool {
-    SheetLook::optional_asset(&BIRDS, path)
+    path.starts_with("sprites/ai_chicken_")
+        && (path.contains("_gear_") || path.contains("_bare_"))
+        && !path.starts_with(CHICKEN_ROUND.path.trim_end_matches("png"))
 }
 
-pub(crate) fn load(ctx: &mut GameContext, fallback: &SpriteSheet) -> Wardrobe<SpriteSheet> {
+fn matching(assets: &mut AssetManager, reference: &SpriteSheet, path: &str) -> Option<SpriteSheet> {
+    match assets.load_sprite_sheet(path) {
+        Ok(sheet) if matching_sheet(assets, reference, &sheet) => Some(sheet),
+        Ok(_) => {
+            log::warn!("Incompatible chicken sheet {path}");
+            None
+        }
+        Err(error) => {
+            log::warn!("Cannot load optional chicken sheet {path}: {error}");
+            None
+        }
+    }
+}
+
+/// The bird `outfit` describes, or nothing if the sheet of the bird or of a chosen piece is missing.
+/// Studs or a crest that are missing are left off: nobody chose them, and a bird refused for want of
+/// one would take every outfit of its kind with it.
+fn dressed(assets: &mut AssetManager, reference: &SpriteSheet, outfit: &Outfit) -> Option<Bird> {
+    let (choice, spec) = BIRDS.iter().find(|(choice, _)| choice.id == outfit.base)?;
+    let sheet = matching(assets, reference, spec.path)?;
+    let worn = pieces(outfit)
+        .filter_map(|piece| match matching(assets, reference, &gear_path(choice.id, piece)) {
+            None if [STUDS, CREST].contains(&piece) => None,
+            gear => Some(gear.map(|gear| WornSprite::new(gear.texture.id, gear.grid, spec.cell, sheet.grid, spec.cell, Vec2::ZERO))),
+        })
+        .collect::<Option<_>>()?;
+    Some(Bird { spec, sheet, worn })
+}
+
+/// The two birds as they come. The second is the first again where the barred bird's art is missing.
+pub(crate) fn plain_birds(assets: &mut AssetManager, reference: &SpriteSheet) -> [Bird; 2] {
+    let [first, second] = BIRDS.map(|(choice, _)| dressed(assets, reference, &Outfit::new(choice.id, None)));
+    let first = first.expect("the speckled bird");
+    let second = second.unwrap_or_else(|| first.clone());
+    [first, second]
+}
+
+pub(crate) fn load(ctx: &mut GameContext, reference: &SpriteSheet) -> Wardrobe<Bird> {
     let roster = if cfg!(any(test, feature = "editor")) || !ctx.settings.has_game_slot() {
         Roster::default()
     } else {
         Roster::for_game("chicken-coop")
     };
-    load_for_roster(ctx, fallback, roster)
+    load_for_roster(ctx, reference, roster)
 }
 
-pub(crate) fn load_for_roster(
-    ctx: &mut GameContext,
-    fallback: &SpriteSheet,
-    roster: Roster,
-) -> Wardrobe<SpriteSheet> {
-    Wardrobe::load_sheets(roster, ctx.assets, fallback, &BIRDS, &POSES)
+pub(crate) fn load_for_roster(ctx: &mut GameContext, reference: &SpriteSheet, roster: Roster) -> Wardrobe<Bird> {
+    let bases = BIRDS.map(|(choice, _)| Base { choice, gear: GEAR.to_vec() });
+    Wardrobe::load_with_rules(roster, bases, &POSES, RULES, |outfit| dressed(ctx.assets, reference, outfit))
         .expect("the default speckled bird")
-        .with_guest_base(Seat::Two, BIRDS[1].choice)
+        .with_guest_base(Seat::Two, BIRDS[1].0)
 }
 
-pub(crate) fn preview(ui: &mut UIContext, preview: Preview<'_>, sheet: &SpriteSheet) {
-    preview.draw(ui, sheet, preview.pose.id, CHICKEN_ROUND.cell);
+pub(crate) fn preview(ui: &mut UIContext, preview: Preview<'_>, bird: &Bird) {
+    preview.draw_dressed(ui, &bird.sheet, &bird.worn, preview.pose.id, bird.spec.cell);
 }
 
 impl FroggerGame {
@@ -134,22 +157,17 @@ impl FroggerGame {
         };
         let update = players.update(ctx, local);
         if update.refresh {
-            for (index, sheet) in self.sheets.chickens.iter_mut().enumerate() {
-                sheet.clone_from(players.equipped(index));
-                let outfit = plumage(sheet);
-                if let Some(entity) = self.chickens.get(index).and_then(|bird| bird.entity) {
+            for (index, bird) in self.sheets.chickens.iter_mut().enumerate() {
+                bird.clone_from(players.equipped(index));
+                let icons = self.life_icons.chunks(STARTING_LIVES as usize).nth(index).unwrap_or_default();
+                let actor = self.chickens.get(index).and_then(|chicken| chicken.entity);
+                for &entity in icons.iter().chain(&actor) {
                     if let Some(sprite) = ctx.world.get_mut::<Sprite>(entity) {
-                        wear(sprite, sheet);
+                        wear(sprite, &bird.sheet);
                         // The two builds have different centers in the same cell.
-                        sprite.offset = outfit.spec.sprite_offset();
+                        sprite.offset = if Some(entity) == actor { bird.spec.sprite_offset() } else { Vec2::ZERO };
                     }
-                }
-                if let Some(icons) = self.life_icons.chunks(STARTING_LIVES as usize).nth(index) {
-                    for &icon in icons {
-                        if let Some(animation) = ctx.world.get_mut::<SpriteAnimation>(icon) {
-                            let _ = animation.play(outfit.icon);
-                        }
-                    }
+                    ctx.world.add_component(&entity, bird.worn.clone()).ok();
                 }
             }
         }
@@ -158,48 +176,37 @@ impl FroggerGame {
 }
 
 #[test]
-fn each_costume_has_the_same_hops_and_a_matching_life_icon() {
-    use crate::{constants::LIFE_ICON, test_support::sidecar};
+fn every_piece_has_a_slot_a_name_and_the_same_hops_on_both_birds() {
+    use crate::test_support::sidecar;
     let reference = sidecar(&CHICKEN_ROUND);
-    let icons = sidecar(&LIFE_ICON);
-    assert!(!optional_asset(LIFE_ICON.path));
-    let names = [
-        "round",
-        "tall",
-        "round_chef",
-        "tall_chef",
-        "round_shell",
-        "tall_shell",
-    ];
-    assert_eq!(icons.sheet.clips.len(), names.len());
-    for (frame, expected) in names.into_iter().enumerate() {
-        let (_, clip) = icons
-            .sheet
-            .clips
-            .iter()
-            .find(|(name, _)| name == expected)
-            .unwrap();
-        assert_eq!(clip.frame_indices.as_slice(), [frame as u32], "{expected}");
-    }
-    for bird in SPECKLED.iter().chain(&BARRED) {
-        let spec = &bird.spec;
-        let candidate = sidecar(spec);
-        assert_eq!(reference.sheet.grid, candidate.sheet.grid);
-        assert_eq!(reference.sheet.clips, candidate.sheet.clips);
-        assert_eq!(reference.filter, candidate.filter);
-        assert!(icons.sheet.clips.iter().any(|(name, _)| name == bird.icon));
-        let optional = spec.path != CHICKEN_ROUND.path;
-        assert_eq!(optional_asset(spec.path), optional);
-        assert_eq!(
-            optional_asset(&spec.path.replace(".png", ".sheet.ron")),
-            optional
-        );
-        for pose in POSES {
-            assert!(candidate
-                .sheet
-                .clips
-                .iter()
-                .any(|(name, _)| name == pose.id));
+    // Every other sheet is measured against this one, so this one is measured against the picture.
+    let (width, height) = image::image_dimensions(crate::test_support::asset_base().join(CHICKEN_ROUND.path)).unwrap();
+    let cell = CHICKEN_ROUND.cell;
+    assert_eq!(reference.sheet.grid, SheetGrid::from_cell_size(width, height, cell.x as u32, cell.y as u32));
+    assert!(!optional_asset(CHICKEN_ROUND.path) && !optional_asset("sprites/ai_chicken_coop_title_480x288.png"));
+    for (bird, bare) in BIRDS {
+        for piece in GEAR.iter().map(|gear| gear.id).chain([STUDS, CREST]) {
+            let path = gear_path(bird.id, piece);
+            let gear = sidecar(&SheetSpec { path: path.clone().leak(), ..*bare });
+            assert_eq!((&gear.sheet.grid, &gear.sheet.clips), (&reference.sheet.grid, &reference.sheet.clips), "{path}");
+            assert_eq!(gear.filter, reference.filter);
+            assert!(optional_asset(&path) && optional_asset(&path.replace(".png", ".sheet.ron")), "{path}");
         }
     }
+    for pose in POSES {
+        assert!(reference.sheet.clips.iter().any(|(name, _)| name == pose.id));
+    }
+    for gear in GEAR {
+        assert_eq!(SLOTS.iter().filter(|slot| slot.gear.contains(&gear.id)).count(), 1, "{}", gear.id);
+    }
+}
+
+#[test]
+fn a_bird_keeps_its_crest_and_studs_until_something_takes_their_place() {
+    let bird = || Outfit::new("speckle", None);
+    let shown = |outfit: Outfit| pieces(&outfit).map(str::to_owned).collect::<Vec<_>>();
+    assert_eq!(shown(bird()), ["studs", "crest"]);
+    assert_eq!(shown(bird().with(GearSlot::Body, Some("suit"))), ["suit", "studs", "crest"]);
+    let all = bird().with(GearSlot::Head, Some("bowler")).with(GearSlot::Body, Some("suit")).with(GearSlot::Neck, Some("tie"));
+    assert_eq!(shown(all), ["suit", "tie", "bowler"]);
 }

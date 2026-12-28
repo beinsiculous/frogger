@@ -107,12 +107,10 @@ impl Game for FroggerGame {
         // Every sheet's path, cell and measured bounds is in `constants.rs`'s
         // sheets block; each PNG and its `.sheet.ron` sidecar is a synced copy
         // under `assets/sprites/`.
-        let fallback = load_sheet(ctx.assets, &CHICKEN_ROUND);
-        self.wardrobe = Some(wardrobe::load(ctx, &fallback));
-        // The second bird is optional on the web, as every outfit is.
-        let second = ctx.assets.load_sprite_sheet(CHICKEN_TALL.path).unwrap_or_else(|_| fallback.clone());
-        self.sheets.plain_chickens = [fallback.clone(), second];
-        self.sheets.chickens = [fallback.clone(), fallback];
+        let bare = load_sheet(ctx.assets, &CHICKEN_ROUND);
+        self.wardrobe = Some(wardrobe::load(ctx, &bare));
+        self.sheets.plain_chickens = wardrobe::plain_birds(ctx.assets, &bare);
+        self.sheets.chickens = self.sheets.plain_chickens.clone();
         self.sheets.sushi_cart = load_sheet(ctx.assets, &SUSHI_CART);
         self.sheets.donut_cart = load_sheet(ctx.assets, &DONUT_CART);
         self.sheets.hot_dog_cart = load_sheet(ctx.assets, &HOT_DOG_CART);
@@ -123,7 +121,6 @@ impl Game for FroggerGame {
         self.sheets.nest = load_sheet(ctx.assets, &NEST);
         self.sheets.arrival_burst = load_sheet(ctx.assets, &ARRIVAL_BURST);
         self.sheets.feather_poof = load_sheet(ctx.assets, &FEATHER_POOF);
-        self.sheets.life_icon = load_sheet(ctx.assets, &LIFE_ICON);
         self.sheets.conveyor_belt = load_sheet(ctx.assets, &CONVEYOR_BELT);
         self.sheets.tomato_soup = load_sheet(ctx.assets, &TOMATO_SOUP);
         self.sheets.coop_floor = load_sheet(ctx.assets, &COOP_FLOOR);

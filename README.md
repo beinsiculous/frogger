@@ -24,9 +24,10 @@ pick a look and **Apply**. You can type a name or choose letters on screen.
 Each local player can have a different name and outfit.
 
 Guests start with a round speckled hen for P1 and a tall barred hen for P2.
-Either player can pick either bird, then try a chef hat or cracked eggshell.
-Watch your hats hop all four ways. Each bird in a nest keeps the hat it wore
-when it arrived, even if you change hats on the next crossing.
+Either player can pick either bird, then mix a hat, something for the neck and
+something for the body: a pink mohawk with a suit, or a straw hat with overalls.
+Watch it all hop four ways. Each bird in a nest keeps what it wore when it
+arrived, even if you change clothes on the next crossing.
 
 Pause with Escape or Start and open **Players** to change gear mid-match.
 Choose **Cancel** to keep your previous look. **Animate** and **Step pose**
